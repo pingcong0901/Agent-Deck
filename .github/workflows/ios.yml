@@ -25,23 +25,33 @@ jobs:
           - { appearance: dark, runner: macos-15-intel }
     steps:
       - uses: actions/checkout@v4
-      - name: Boot a simulator
+      - name: Build
         run: |
           sudo xcode-select -s "$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)"
           xcodebuild -version
+          if ! xcodebuild build-for-testing -project AgentDeck.xcodeproj -scheme AgentDeck \
+            -destination "generic/platform=iOS Simulator" -derivedDataPath build \
+            ONLY_ACTIVE_ARCH=NO ARCHS="$(uname -m)" CODE_SIGNING_ALLOWED=NO > build.log 2>&1; then
+            grep -E "error:|\*\* " build.log | sort -u || true
+            grep -A 45 -E "Stack dump|Please submit a bug report" build.log | cut -c1-400 | head -90 || true
+            exit 1
+          fi
+          grep -E "warning:" build.log | sort -u || true
+      - name: Boot a simulator
+        run: |
           udid=$(xcrun simctl list devices available -j | jq -r '[.devices | to_entries[] | select(.key | contains("iOS-26")) | .value[] | select(.name | startswith("iPhone") and contains("Pro") and (contains("Max") | not))] | last | .udid')
           echo "UDID=$udid" >> "$GITHUB_ENV"
           xcrun simctl boot "$udid"
           xcrun simctl bootstatus "$udid" -b
           xcrun simctl ui "$udid" appearance ${{ matrix.appearance }}
           xcrun simctl status_bar "$udid" override --time 9:41 --batteryState charged --batteryLevel 100
-      - name: Build and test
+      - name: Test
         run: |
           set -o pipefail
-          xcodebuild test -project AgentDeck.xcodeproj -scheme AgentDeck \
+          xcodebuild test-without-building -project AgentDeck.xcodeproj -scheme AgentDeck \
             -destination "id=$UDID" -parallel-testing-enabled NO \
-            -resultBundlePath result.xcresult CODE_SIGNING_ALLOWED=NO \
-            | grep -E "error:|warning:|Test Case|\*\* |Executed"
+            -derivedDataPath build -resultBundlePath result.xcresult \
+            | grep -E "error:|Test Case|\*\* |Executed"
       - name: Export screenshots
         if: always()
         run: |
