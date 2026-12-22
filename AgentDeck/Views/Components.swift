@@ -2,7 +2,8 @@ import SwiftUI
 
 extension Color {
     /// Pure white in light mode, pure black in dark mode.
-    static let canvas = Color(uiColor: .systemBackground)
+    /// `systemBackground` would turn grey inside sheets.
+    static let canvas = Color(uiColor: UIColor { @Sendable in $0.userInterfaceStyle == .dark ? .black : .white })
     static let card = Color(uiColor: .secondarySystemBackground)
 }
 
