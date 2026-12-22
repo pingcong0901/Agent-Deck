@@ -18,8 +18,28 @@ struct ChatView: View {
     }
 
     private func conversation(_ bot: Bot) -> some View {
-        let messages = store.messages(for: botID)
         let status = store.status(of: bot)
+
+        return transcript(bot)
+            .safeAreaInset(edge: .bottom) { composer(bot, status: status) }
+            .navigationTitle(bot.name)
+            .navigationSubtitle(Text(status.title))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbarVisibility(.hidden, for: .tabBar)
+            .toolbar {
+                Button("Bot Settings", systemImage: "slider.horizontal.3") { isEditing = true }
+                    .accessibilityIdentifier("botSettings")
+            }
+            .sheet(isPresented: $isEditing) { BotEditorView(bot: bot) }
+            .sheet(item: $reviewing) { ChangesView(messageID: $0.id, botID: botID) }
+            .sensoryFeedback(trigger: status) { (old: BotStatus, new: BotStatus) -> SensoryFeedback? in
+                if new == .waiting { return .warning }
+                return old == .running && new == .idle ? .success : nil
+            }
+    }
+
+    private func transcript(_ bot: Bot) -> some View {
+        let messages: [Message] = store.messages(for: botID)
 
         return ScrollView {
             LazyVStack(alignment: .leading, spacing: 18) {
@@ -43,19 +63,6 @@ struct ChatView: View {
                 }
             }
         }
-        .safeAreaInset(edge: .bottom) { composer(bot, status: status) }
-        .navigationTitle(bot.name)
-        .navigationSubtitle(Text(status.title))
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbarVisibility(.hidden, for: .tabBar)
-        .toolbar {
-            Button("Bot Settings", systemImage: "slider.horizontal.3") { isEditing = true }
-                .accessibilityIdentifier("botSettings")
-        }
-        .sheet(isPresented: $isEditing) { BotEditorView(bot: bot) }
-        .sheet(item: $reviewing) { ChangesView(messageID: $0.id, botID: botID) }
-        .sensoryFeedback(.success, trigger: status) { old, new in old == .running && new == .idle }
-        .sensoryFeedback(.warning, trigger: status) { _, new in new == .waiting }
     }
 
     @ViewBuilder
