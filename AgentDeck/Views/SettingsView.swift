@@ -42,7 +42,7 @@ struct SettingsView: View {
                 .listRowBackground(Color.card)
 
                 Section {
-                    Toggle(isOn: .init(get: { requireFaceID }, set: setRequireFaceID)) {
+                    Toggle(isOn: .init(get: { requireFaceID }, set: { setRequireFaceID($0) })) {
                         Label("Confirm with Face ID", systemImage: "faceid")
                     }
                     .tint(.green)
