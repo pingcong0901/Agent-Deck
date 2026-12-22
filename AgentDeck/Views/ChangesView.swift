@@ -89,7 +89,7 @@ private struct FileDiffView: View {
                         .padding(.horizontal, 16)
                         .padding(.vertical, 4)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                        .background(line.kind.color.opacity(line.kind == .context ? 0 : 0.12))
+                        .background { Rectangle().fill(line.kind.color.opacity(line.kind == .context ? 0 : 0.12)) }
                     }
                 }
                 .font(.footnote.monospaced())

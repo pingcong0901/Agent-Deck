@@ -10,8 +10,8 @@ struct BotEditorView: View {
     @State private var isConfirmingDelete = false
 
     private static let symbols = [
-        "hammer", "checkmark.seal", "text.magnifyingglass", "shippingbox", "paintbrush",
-        "chart.bar", "envelope", "calendar", "globe", "sparkles",
+        "sparkles", "hammer", "checkmark.seal", "text.magnifyingglass", "shippingbox", "paintbrush",
+        "chart.bar", "envelope", "calendar", "globe",
     ]
 
     init(bot: Bot?) {

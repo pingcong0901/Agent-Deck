@@ -86,6 +86,7 @@ private struct ApprovalCard: View {
                 Label("Denied", systemImage: "xmark").font(.subheadline).foregroundStyle(.secondary)
             }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
         .padding(18)
         .background(Color.card, in: .rect(cornerRadius: 26))
     }
@@ -129,6 +130,7 @@ private struct ChangesCard: View {
                 Label("Discarded", systemImage: "xmark").font(.subheadline).foregroundStyle(.secondary)
             }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
         .padding(18)
         .background(Color.card, in: .rect(cornerRadius: 26))
     }

@@ -16,9 +16,10 @@ struct TasksView: View {
                 case .activity:
                     ForEach(store.jobs) { job in
                         NavigationLink(value: job.botID) { JobRow(job: job) }
+                            .listSectionSeparator(.hidden, edges: .top)
                     }
                 case .routines:
-                    ForEach($store.routines) { RoutineRow(routine: $0) }
+                    ForEach($store.routines) { RoutineRow(routine: $0).listSectionSeparator(.hidden, edges: .top) }
                         .onDelete { store.routines.remove(atOffsets: $0) }
                 }
             }

@@ -10,6 +10,7 @@ struct BotListView: View {
             List(store.bots) { bot in
                 NavigationLink(value: bot.id) { BotRow(bot: bot) }
                     .listRowInsets(.init(top: 14, leading: 20, bottom: 14, trailing: 20))
+                    .listSectionSeparator(.hidden, edges: .top)
                     .accessibilityIdentifier("bot-\(bot.name)")
             }
             .listStyle(.plain)

@@ -14,15 +14,12 @@ concurrency:
 
 jobs:
   test:
-    runs-on: ${{ matrix.runner }}
+    runs-on: macos-26
     timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
-        # Two runner pools, so one busy pool does not block every result.
-        include:
-          - { appearance: light, runner: macos-26 }
-          - { appearance: dark, runner: macos-15-intel }
+        appearance: [light, dark]
     steps:
       - uses: actions/checkout@v4
       - name: Build

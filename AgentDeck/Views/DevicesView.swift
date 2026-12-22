@@ -9,6 +9,7 @@ struct DevicesView: View {
         NavigationStack {
             List(store.devices) { device in
                 DeviceRow(device: device)
+                    .listSectionSeparator(.hidden, edges: .top)
                     .swipeActions {
                         Button("Disconnect", systemImage: "xmark") { disconnecting = device }.tint(.red)
                     }
