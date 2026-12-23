@@ -184,6 +184,10 @@ final class AgentDeckUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Pull request created"].waitForExistence(timeout: 5))
         XCTAssertTrue(find("createPR", in: app).waitForNonExistence(timeout: 5))
         XCTAssertTrue(find("botMenu", in: app).waitForExistence(timeout: 5))
+        if UIDevice.current.userInterfaceIdiom == .phone {
+            // The conversation keeps the tab bar hidden after a page above it closes.
+            XCTAssertTrue(app.tabBars.firstMatch.waitForNonExistence(timeout: 5), "The tab bar came back")
+        }
         capture("flow-pr-created")
         if UIDevice.current.userInterfaceIdiom == .phone {
             goBack(in: app)

@@ -48,6 +48,8 @@ struct BotListView: View {
             // iPhone keeps the page alive after going back. It must not keep the tab bar hidden.
             .environment(\.isPageInFront, router.column == .detail)
         }
+        // Each page hides the tab bar too, but in a split view that is lost when a page above it closes.
+        .toolbarVisibility(sizeClass == .compact && router.column == .detail ? .hidden : .automatic, for: .tabBar)
     }
 
     private var emptyState: some View {

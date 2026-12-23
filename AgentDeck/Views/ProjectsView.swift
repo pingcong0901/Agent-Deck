@@ -292,9 +292,16 @@ private struct PreviewView: View {
     @Environment(AppStore.self) private var store
     let projectID: Project.ID
     @State private var page = WebPage()
+    @State private var hasLoaded = false
 
     var body: some View {
         WebView(page)
+            // A white flash before the page loads would turn the title black in dark mode.
+            .webViewContentBackground(hasLoaded ? .automatic : .hidden)
+            .background(Color.canvas)
+            .onChange(of: page.isLoading) { wasLoading, isLoading in
+                if wasLoading && !isLoading { hasLoaded = true }
+            }
             .navigationTitle("Preview")
             .focusedPage()
             .toolbar { Button("Reload", systemImage: "arrow.clockwise", action: load) }

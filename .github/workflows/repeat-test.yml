@@ -9,6 +9,8 @@ on:
         required: true
       times:
         default: "10"
+      appearance:
+        default: light
 
 permissions:
   contents: read
@@ -32,12 +34,14 @@ jobs:
           fi
           grep -E "warning:" build.log | sort -u || true
       - name: Boot a simulator
+        env:
+          APPEARANCE: ${{ inputs.appearance }}
         run: |
           udid=$(xcrun simctl list devices available -j | jq -r --arg kind "iPhone" '[.devices | to_entries[] | select(.key | contains("iOS-26")) | .value[] | select(.name | startswith($kind) and contains("Pro") and (contains("Max") | not))] | last | .udid')
           echo "UDID=$udid" >> "$GITHUB_ENV"
           xcrun simctl boot "$udid"
           xcrun simctl bootstatus "$udid" -b
-          xcrun simctl ui "$udid" appearance light
+          xcrun simctl ui "$udid" appearance "$APPEARANCE"
           xcrun simctl status_bar "$udid" override --time 9:41 --batteryState charged --batteryLevel 100
       - name: Test
         env:
