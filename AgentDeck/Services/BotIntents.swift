@@ -1,7 +1,7 @@
 import AppIntents
 
 /// Lets Siri and the Shortcuts app give a bot something to do.
-nonisolated struct AskBotIntent: AppIntent {
+struct AskBotIntent: AppIntent {
     static let title: LocalizedStringResource = "Ask a Bot"
     static let description = IntentDescription("Gives one of your bots a task.")
     static let openAppWhenRun = true
@@ -10,14 +10,9 @@ nonisolated struct AskBotIntent: AppIntent {
     @Parameter(title: "Task") var task: String
 
     func perform() async throws -> some IntentResult {
-        await Self.ask(bot.id, task)
+        AppStore.shared.send(task, to: bot.id)
+        Router.shared.open(bot: bot.id)
         return .result()
-    }
-
-    @MainActor
-    private static func ask(_ id: UUID, _ task: String) {
-        AppStore.shared.send(task, to: id)
-        Router.shared.open(bot: id)
     }
 }
 
