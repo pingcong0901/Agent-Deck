@@ -140,7 +140,7 @@ private struct BotFilesSheet: View {
     var body: some View {
         NavigationStack {
             if let bot = store.bot(botID) {
-                BotFilesView(bot: Binding(get: { store.bot(botID) ?? bot }, set: { store.save($0) }))
+                BotFilesView(bot: Binding(get: { store.bot(botID) ?? bot }, set: { store.update($0) }))
                     .toolbar {
                         ToolbarItem(placement: .cancellationAction) { Button(role: .close) { dismiss() } }
                     }

@@ -189,6 +189,12 @@ final class AppStore {
         save()
     }
 
+    /// Changes a bot without writing to disk, for edits on every keystroke.
+    func update(_ bot: Bot) {
+        guard let index = bots.firstIndex(where: { $0.id == bot.id }) else { return }
+        bots[index] = bot
+    }
+
     func deleteBot(_ id: Bot.ID) {
         stopIfBusy(id)
         bots.removeAll { $0.id == id }

@@ -13,7 +13,7 @@ struct BotEditorView: View {
     @State private var isAddingProject = false
 
     private static let symbols = [
-        "sparkles", "hammer", "checkmark.seal", "text.magnifyingglass", "shippingbox", "person.3",
+        "sparkles", "hammer", "checkmark.seal", "text.magnifyingglass", "shippingbox", "person.2",
         "paintbrush", "chart.bar", "envelope", "calendar", "globe",
     ]
 

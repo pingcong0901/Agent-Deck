@@ -114,6 +114,8 @@ final class AgentDeckUITests: XCTestCase {
         tap(find("file-SOUL.md", in: app))
         let editor = find("fileText", in: app)
         tap(editor)
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5))
+        capture("flow-editing")
         editor.typeText("Zebra rule ")
         tap(app.navigationBars.buttons.element(boundBy: 0))
         XCTAssertTrue(find("file-SOUL.md", in: app).waitForExistence(timeout: 5))
@@ -200,7 +202,7 @@ final class AgentDeckUITests: XCTestCase {
         tap(find("send", in: app))
         XCTAssertTrue(find("stop", in: app).waitForExistence(timeout: 5))
         XCUIDevice.shared.press(.home)
-        Thread.sleep(forTimeInterval: 1.5)
+        Thread.sleep(forTimeInterval: 5)
         capture("flow-live-activity")
     }
 

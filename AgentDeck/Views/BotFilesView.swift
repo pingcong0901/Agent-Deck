@@ -55,6 +55,7 @@ struct BotFilesView: View {
         .fileImporter(isPresented: $isImporting, allowedContentTypes: [.plainText, UTType(filenameExtension: "md") ?? .plainText], allowsMultipleSelection: true) { result in
             for url in (try? result.get()) ?? [] { importFile(url) }
         }
+        .onDisappear { store.save() }
     }
 
     /// A file with the same name is replaced, so importing AGENT.md does what you expect.
@@ -96,7 +97,6 @@ struct FileEditorView: View {
     @Binding var file: BotFile
     @State private var mode = Mode.edit
     @State private var isConfirmingReset = false
-    @FocusState private var isFocused: Bool
 
     private static let personalities: [(LocalizedStringKey, String)] = [
         ("Calm and brief", "personality.brief"),
@@ -110,7 +110,7 @@ struct FileEditorView: View {
             case .edit:
                 TextEditor(text: $file.text)
                     .font(.body.monospaced())
-                    .focused($isFocused)
+                    .scrollDismissesKeyboard(.interactively)
                     .scrollContentBackground(.hidden)
                     .padding(.horizontal, 16)
                     .readableWidth()
@@ -136,9 +136,6 @@ struct FileEditorView: View {
         .navigationSubtitle(Text(BotFile.purpose(of: file.name)))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            if isFocused {
-                Button("Done", systemImage: "keyboard.chevron.compact.down") { isFocused = false }
-            }
             Menu("More", systemImage: "ellipsis") {
                 if file.name == BotFile.soul {
                     Menu("Choose a Personality", systemImage: "theatermasks") {

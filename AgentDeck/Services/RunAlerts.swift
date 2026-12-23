@@ -1,14 +1,23 @@
 import ActivityKit
 import Foundation
+import OSLog
 import UserNotifications
 
 /// Shows a run on the Lock Screen and in the Dynamic Island.
 nonisolated enum LiveRun {
     static func start(botID: UUID, botName: String, symbol: String, task: String, status: String) -> String? {
-        guard ActivityAuthorizationInfo().areActivitiesEnabled else { return nil }
+        guard ActivityAuthorizationInfo().areActivitiesEnabled else {
+            Logger(subsystem: "AgentDeck", category: "LiveRun").notice("Live Activities are turned off")
+            return nil
+        }
         let attributes = RunAttributes(botID: botID, botName: botName, symbol: symbol, task: task, startedAt: .now)
         let content = ActivityContent(state: RunAttributes.ContentState(status: status, isWaiting: false), staleDate: nil)
-        return try? Activity.request(attributes: attributes, content: content).id
+        do {
+            return try Activity.request(attributes: attributes, content: content).id
+        } catch {
+            Logger(subsystem: "AgentDeck", category: "LiveRun").error("Could not start: \(error, privacy: .public)")
+            return nil
+        }
     }
 
     static func update(_ id: String, status: String, isWaiting: Bool) async {

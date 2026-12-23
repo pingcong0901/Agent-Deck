@@ -145,7 +145,7 @@ private struct FileDiffView: View {
                     ForEach(file.lines) { line in
                         Button { onTap?(line) } label: { row(line) }
                             .buttonStyle(.plain)
-                            .disabled(onTap == nil)
+                            .allowsHitTesting(onTap != nil)
                     }
                 }
                 .font(.footnote.monospaced())

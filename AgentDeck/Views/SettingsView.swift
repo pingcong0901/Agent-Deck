@@ -60,12 +60,16 @@ struct SettingsView: View {
                         Label("Confirm with Face ID", systemImage: "faceid")
                     }
                     .tint(.green)
+                } footer: {
+                    Text("Ask for Face ID or your passcode before you allow an action.")
+                }
+                .listRowBackground(Color.card)
+
+                Section {
                     Toggle(isOn: .init(get: { notifications }, set: { setNotifications($0) })) {
                         Label("Notifications", systemImage: "bell")
                     }
                     .tint(.green)
-                } footer: {
-                    Text("Ask for Face ID or your passcode before you allow an action.")
                 }
                 .listRowBackground(Color.card)
 

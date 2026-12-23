@@ -40,7 +40,7 @@ enum DemoData {
     static let api = Project(name: "API", deviceID: mini.id, folder: "~/Projects/api", repository: "acme/api")
     static let projects = [shop, research, api]
 
-    static let lead = Bot(name: "Ada", role: String(localized: "Leads the team"), symbol: "person.3", cli: .claudeCode, model: "opus", projectID: shop.id, isLead: true, toolIDs: [github.id])
+    static let lead = Bot(name: "Ada", role: String(localized: "Leads the team"), symbol: "person.2", cli: .claudeCode, model: "opus", projectID: shop.id, isLead: true, toolIDs: [github.id])
     static let builder = Bot(name: "Nova", role: String(localized: "Builds features"), symbol: "hammer", cli: .claudeCode, model: "sonnet", projectID: shop.id, toolIDs: [github.id])
     static let reviewer = Bot(name: "Atlas", role: String(localized: "Reviews code"), symbol: "checkmark.seal", cli: .codex, projectID: shop.id, toolIDs: [github.id])
     static let researcher = Bot(name: "Iris", role: String(localized: "Research and reports"), symbol: "text.magnifyingglass", cli: .gemini, projectID: research.id, approval: .automatic)

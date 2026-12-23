@@ -217,6 +217,7 @@ private struct FileNodeView: View {
             .padding(16)
         }
         .defaultScrollAnchor(.topLeading)
+        .defaultScrollAnchor(.topLeading, for: .alignment)
         .background(Color.canvas)
         .navigationSubtitle("Tap a line to ask a bot")
         .toolbar {

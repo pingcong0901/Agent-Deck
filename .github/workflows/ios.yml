@@ -31,7 +31,7 @@ jobs:
           xcodebuild -version
           if ! xcodebuild build-for-testing -project AgentDeck.xcodeproj -scheme AgentDeck \
             -destination "generic/platform=iOS Simulator" -derivedDataPath build \
-            ONLY_ACTIVE_ARCH=NO ARCHS="$(uname -m)" CODE_SIGNING_ALLOWED=NO > build.log 2>&1; then
+            ONLY_ACTIVE_ARCH=NO ARCHS="$(uname -m)" > build.log 2>&1; then
             grep -E "error:|\*\* " build.log | sort -u || true
             grep -A 45 -E "Stack dump|Please submit a bug report" build.log | cut -c1-400 | head -90 || true
             exit 1
@@ -52,6 +52,11 @@ jobs:
             -destination "id=$UDID" -parallel-testing-enabled NO \
             -derivedDataPath build -resultBundlePath result.xcresult \
             | grep -E "error:|Test Case|\*\* |Executed"
+      - name: Live Activity log
+        if: always()
+        run: |
+          find build/Build/Products -name "*.appex" -maxdepth 4
+          xcrun simctl spawn "$UDID" log show --last 30m --style compact --predicate 'subsystem == "AgentDeck"' | tail -5 | cut -c1-600
       - name: Export screenshots
         if: always()
         run: |
