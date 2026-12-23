@@ -162,6 +162,7 @@ private struct HistoryView: View {
 
 /// The message field. The system keyboard already offers dictation.
 private struct Composer: View {
+    @Environment(AppStore.self) private var store
     @Binding var draft: String
     @Binding var attachments: [Attachment]
     let isBusy: Bool

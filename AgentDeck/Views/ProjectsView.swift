@@ -405,15 +405,15 @@ struct ProjectEditorView: View {
                     if store.device(project.deviceID) == nil { Text("Choose").tag(project.deviceID) }
                     ForEach(store.devices) { Text($0.name).tag($0.id) }
                 }
-                plainField("Working folder", text: $project.folder).accessibilityIdentifier("projectFolder")
+                plainField("Working folder", text: $project.folder, id: "projectFolder")
             } footer: {
                 Text("For example ~/Projects/my-app")
             }
             .listRowBackground(Color.card)
 
             Section {
-                plainField("owner/name", text: $project.repository)
-                if !project.repository.isEmpty { plainField("Branch", text: $project.branch) }
+                plainField("owner/name", text: $project.repository, id: "projectRepository")
+                if !project.repository.isEmpty { plainField("Branch", text: $project.branch, id: "projectBranch") }
             } header: {
                 Text("GitHub repository (optional)")
             }
@@ -459,9 +459,12 @@ struct ProjectEditorView: View {
         }
     }
 
-    private func plainField(_ title: LocalizedStringKey, text: Binding<String>) -> some View {
+    private func plainField(_ title: LocalizedStringKey, text: Binding<String>, id: String) -> some View {
         LabeledField(title: title) {
-            TextField(title, text: text, prompt: Text(verbatim: "")).textInputAutocapitalization(.never).autocorrectionDisabled()
+            TextField(title, text: text, prompt: Text(verbatim: ""))
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+                .accessibilityIdentifier(id)
         }
     }
 }
