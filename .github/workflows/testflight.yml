@@ -11,7 +11,25 @@ concurrency:
   group: testflight
 
 jobs:
+  credentials:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check that the Apple credentials are set
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_PRIVATE_KEY: ${{ secrets.ASC_PRIVATE_KEY }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          missing=0
+          for name in ASC_KEY_ID ASC_ISSUER_ID ASC_PRIVATE_KEY APPLE_TEAM_ID; do
+            if [ -z "${!name}" ]; then echo "::error::Missing repository secret: $name"; missing=1; else echo "$name: set"; fi
+          done
+          [ "$missing" = 0 ] || exit 1
+
   upload:
+    needs: credentials
     runs-on: macos-26
     timeout-minutes: 45
     steps:
@@ -42,11 +60,6 @@ jobs:
           ASC_PRIVATE_KEY: ${{ secrets.ASC_PRIVATE_KEY }}
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
         run: |
-          missing=0
-          for name in ASC_KEY_ID ASC_ISSUER_ID ASC_PRIVATE_KEY APPLE_TEAM_ID; do
-            if [ -z "${!name}" ]; then echo "::error::Missing repository secret: $name"; missing=1; fi
-          done
-          [ "$missing" = 0 ] || exit 1
           key="$RUNNER_TEMP/AuthKey.p8"
           trap 'rm -f "$key"' EXIT
           (umask 077; printf '%s\n' "$ASC_PRIVATE_KEY" > "$key")
