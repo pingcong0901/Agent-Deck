@@ -24,3 +24,15 @@ Bot 在用户自己的电脑或服务器上，用用户自己登录的命令行�
 | `AgentDeckUITests` | 界面测试，同时产出三种语言的截图 |
 
 每次推送到 `main`，GitHub Actions 会在浅色和深色模式下各跑一次测试，截图在该次运行的 Artifacts 里。
+
+## 上传 TestFlight
+在 GitHub 的 Actions 页手动运行 **TestFlight** 流程，会打包、签名并上传。需要先在仓库的 Settings → Secrets and variables → Actions 里添加：
+
+| Secret | 内容 |
+|---|---|
+| `ASC_KEY_ID` | App Store Connect API 密钥的 Key ID |
+| `ASC_ISSUER_ID` | 同一页面的 Issuer ID |
+| `ASC_PRIVATE_KEY` | `.p8` 文件的全部文字 |
+| `APPLE_TEAM_ID` | Apple 开发者账号的 Team ID |
+
+Bundle ID 默认是 `com.agentdeck.app`，要换就在同一页的 Variables 里添加 `BUNDLE_ID`。
