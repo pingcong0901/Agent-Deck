@@ -62,6 +62,12 @@ final class AgentDeckUITests: XCTestCase {
     }
 
     @MainActor
+    private func expectNoTabBar(in app: XCUIApplication, line: UInt = #line) {
+        guard UIDevice.current.userInterfaceIdiom == .phone else { return }
+        XCTAssertTrue(app.tabBars.firstMatch.waitForNonExistence(timeout: 5), "The tab bar is showing", line: line)
+    }
+
+    @MainActor
     private func openBot(_ name: String, in app: XCUIApplication) {
         tap(find("bot-\(name)", in: app))
         let isOpen = find("botMenu", in: app).waitForExistence(timeout: 10)
@@ -178,17 +184,16 @@ final class AgentDeckUITests: XCTestCase {
     func testApproveCreateAndMergePullRequest() {
         let app = launch()
         openBot("Nova", in: app)
+        expectNoTabBar(in: app)
         tap(find("allow", in: app))
         tap(find("review", in: app))
         tap(find("createPR", in: app))
         XCTAssertTrue(app.staticTexts["Pull request created"].waitForExistence(timeout: 5))
         XCTAssertTrue(find("createPR", in: app).waitForNonExistence(timeout: 5))
         XCTAssertTrue(find("botMenu", in: app).waitForExistence(timeout: 5))
-        if UIDevice.current.userInterfaceIdiom == .phone {
-            // The conversation keeps the tab bar hidden after a page above it closes.
-            XCTAssertTrue(app.tabBars.firstMatch.waitForNonExistence(timeout: 5), "The tab bar came back")
-        }
         capture("flow-pr-created")
+        // The conversation keeps the tab bar hidden after a page above it closes.
+        expectNoTabBar(in: app)
         if UIDevice.current.userInterfaceIdiom == .phone {
             goBack(in: app)
             XCTAssertTrue(find("newBot", in: app).waitForExistence(timeout: 5))

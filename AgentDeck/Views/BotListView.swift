@@ -8,48 +8,62 @@ struct BotListView: View {
     var body: some View {
         @Bindable var router = router
 
-        // One column on iPhone, list and conversation side by side on iPad.
-        NavigationSplitView(preferredCompactColumn: $router.column) {
-            List(store.bots) { bot in
-                let isSelected = sizeClass == .regular && router.page == .bot(bot.id)
-                Button { router.open(bot: bot.id) } label: {
-                    BotRow(bot: bot).frame(maxWidth: .infinity, alignment: .leading).contentShape(.rect)
-                }
-                    .listRowBackground(isSelected ? Color.card : Color.clear)
-                    .accessibilityAddTraits(isSelected ? .isSelected : [])
-                    .listRowInsets(.init(top: 14, leading: 20, bottom: 14, trailing: 20))
-                    .listSectionSeparator(.hidden, edges: .top)
-                    .accessibilityIdentifier("bot-\(bot.name)")
+        // List and conversation side by side on iPad, one after the other on iPhone.
+        // A collapsed split view would bring the tab bar back whenever a page above the conversation closes.
+        if sizeClass == .regular {
+            NavigationSplitView(preferredCompactColumn: $router.column) {
+                list
+            } detail: {
+                NavigationStack { page }
             }
-            .listStyle(.plain)
-            .overlay { if store.bots.isEmpty { emptyState } }
-            .background(Color.canvas)
-            .navigationTitle("Bots")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
-                    Button("Settings", systemImage: "person") { router.open(.settings) }
-                        .accessibilityIdentifier("settings")
-                }
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button("New Bot", systemImage: "plus") { router.open(.newBot) }
-                        .accessibilityIdentifier("newBot")
-                }
-            }
-        } detail: {
+        } else {
             NavigationStack {
-                switch router.page {
-                case .bot(let id): ChatView(botID: id).id(id)
-                case .newBot: BotEditorView(bot: nil)
-                case .settings: SettingsView()
-                case nil: ContentUnavailableView("Choose a bot", systemImage: "square.stack")
-                }
+                list.navigationDestination(isPresented: isPageOpen) { page }
             }
-            // iPhone keeps the page alive after going back. It must not keep the tab bar hidden.
-            .environment(\.isPageInFront, router.column == .detail)
         }
-        // Each page hides the tab bar too, but in a split view that is lost when a page above it closes.
-        .toolbarVisibility(sizeClass == .compact && router.column == .detail ? .hidden : .automatic, for: .tabBar)
+    }
+
+    private var isPageOpen: Binding<Bool> {
+        Binding(get: { router.column == .detail }, set: { router.column = $0 ? .detail : .sidebar })
+    }
+
+    @ViewBuilder
+    private var page: some View {
+        switch router.page {
+        case .bot(let id): ChatView(botID: id).id(id)
+        case .newBot: BotEditorView(bot: nil)
+        case .settings: SettingsView()
+        case nil: ContentUnavailableView("Choose a bot", systemImage: "square.stack")
+        }
+    }
+
+    private var list: some View {
+        List(store.bots) { bot in
+            let isSelected = sizeClass == .regular && router.page == .bot(bot.id)
+            Button { router.open(bot: bot.id) } label: {
+                BotRow(bot: bot).frame(maxWidth: .infinity, alignment: .leading).contentShape(.rect)
+            }
+            .listRowBackground(isSelected ? Color.card : Color.clear)
+            .accessibilityAddTraits(isSelected ? .isSelected : [])
+            .listRowInsets(.init(top: 14, leading: 20, bottom: 14, trailing: 20))
+            .listSectionSeparator(.hidden, edges: .top)
+            .accessibilityIdentifier("bot-\(bot.name)")
+        }
+        .listStyle(.plain)
+        .overlay { if store.bots.isEmpty { emptyState } }
+        .background(Color.canvas)
+        .navigationTitle("Bots")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .topBarLeading) {
+                Button("Settings", systemImage: "person") { router.open(.settings) }
+                    .accessibilityIdentifier("settings")
+            }
+            ToolbarItem(placement: .topBarTrailing) {
+                Button("New Bot", systemImage: "plus") { router.open(.newBot) }
+                    .accessibilityIdentifier("newBot")
+            }
+        }
     }
 
     private var emptyState: some View {
