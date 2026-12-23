@@ -71,6 +71,15 @@ def print_builds(token, app_id):
         beta = get(token, f"builds/{build['id']}/buildBetaDetail")["attributes"]
         groups = get(token, "betaGroups", **{"filter[builds]": build["id"]})
         print(f"Build {about['version']}: {about['processingState']}, internal {beta['internalBuildState']}, external {beta['externalBuildState']}, groups {len(groups)}, expired {about['expired']}")
+    # Counts and states only: names and addresses must not reach the public log.
+    for number, group in enumerate(get(token, "betaGroups", **{"filter[app]": app_id, "limit": 50}), 1):
+        about = group["attributes"]
+        testers = get(token, f"betaGroups/{group['id']}/betaTesters", limit=200)
+        states = [str(tester["attributes"].get("state")) for tester in testers]
+        kind = "internal" if about["isInternalGroup"] else "external"
+        print(f"Group {number}: {kind}, all builds {about.get('hasAccessToAllBuilds')}, testers {len(testers)}, states {states}")
+    for build in builds[:1]:
+        print(f"Minimum iOS: {build['attributes'].get('minOsVersion')}")
 
 
 def main():
