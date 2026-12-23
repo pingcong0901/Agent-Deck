@@ -199,25 +199,25 @@ private struct FileNodeView: View {
     private func source(_ text: String) -> some View {
         let lines = text.trimmingCharacters(in: .newlines).components(separatedBy: "\n")
 
-        return ScrollView([.vertical, .horizontal]) {
-            VStack(alignment: .leading, spacing: 0) {
-                ForEach(Array(lines.enumerated()), id: \.offset) { index, line in
-                    Button { question = FileQuestion(path: path.joined(separator: "/"), line: index + 1) } label: {
-                        HStack(alignment: .firstTextBaseline, spacing: 14) {
-                            Text(verbatim: "\(index + 1)").foregroundStyle(.tertiary).frame(minWidth: 26, alignment: .trailing)
-                            Text(verbatim: line.isEmpty ? " " : line)
+        return ScrollView {
+            ScrollView(.horizontal, showsIndicators: false) {
+                VStack(alignment: .leading, spacing: 0) {
+                    ForEach(Array(lines.enumerated()), id: \.offset) { index, line in
+                        Button { question = FileQuestion(path: path.joined(separator: "/"), line: index + 1) } label: {
+                            HStack(alignment: .firstTextBaseline, spacing: 14) {
+                                Text(verbatim: "\(index + 1)").foregroundStyle(.tertiary).frame(minWidth: 26, alignment: .trailing)
+                                Text(verbatim: line.isEmpty ? " " : line)
+                            }
+                            .padding(.vertical, 3)
+                            .contentShape(.rect)
                         }
-                        .padding(.vertical, 3)
-                        .contentShape(.rect)
+                        .buttonStyle(.plain)
                     }
-                    .buttonStyle(.plain)
                 }
+                .font(.footnote.monospaced())
+                .padding(16)
             }
-            .font(.footnote.monospaced())
-            .padding(16)
         }
-        .defaultScrollAnchor(.topLeading)
-        .defaultScrollAnchor(.topLeading, for: .alignment)
         .background(Color.canvas)
         .navigationSubtitle("Tap a line to ask a bot")
         .toolbar {

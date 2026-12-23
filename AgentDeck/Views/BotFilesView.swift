@@ -97,6 +97,7 @@ struct FileEditorView: View {
     @Binding var file: BotFile
     @State private var mode = Mode.edit
     @State private var isConfirmingReset = false
+    @FocusState private var isFocused: Bool
 
     private static let personalities: [(LocalizedStringKey, String)] = [
         ("Calm and brief", "personality.brief"),
@@ -110,7 +111,10 @@ struct FileEditorView: View {
             case .edit:
                 TextEditor(text: $file.text)
                     .font(.body.monospaced())
+                    .focused($isFocused)
                     .scrollDismissesKeyboard(.interactively)
+                    // The empty space below the text should start editing too.
+                    .simultaneousGesture(TapGesture().onEnded { isFocused = true })
                     .scrollContentBackground(.hidden)
                     .padding(.horizontal, 16)
                     .readableWidth()

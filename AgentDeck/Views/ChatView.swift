@@ -203,6 +203,7 @@ private struct Composer: View {
     let onStop: () -> Void
     let onSend: (String) -> Void
 
+    @FocusState private var isFocused: Bool
     @State private var isPickingPhotos = false
     @State private var isPickingFiles = false
     @State private var photos: [PhotosPickerItem] = []
@@ -216,10 +217,13 @@ private struct Composer: View {
                 HStack(alignment: .bottom, spacing: 10) {
                     addMenu
                     TextField("Message", text: $draft, axis: .vertical)
+                        .focused($isFocused)
                         .lineLimit(1...5)
                         .padding(.horizontal, 18)
                         .padding(.vertical, 12)
                         .frame(minHeight: 46)
+                        .contentShape(.rect)
+                        .simultaneousGesture(TapGesture().onEnded { isFocused = true })
                         .glassEffect(.regular.interactive(), in: .rect(cornerRadius: 23))
                         .accessibilityIdentifier("messageField")
                     sendButton
