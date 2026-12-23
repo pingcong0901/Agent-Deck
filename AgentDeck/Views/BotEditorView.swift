@@ -77,7 +77,7 @@ struct BotEditorView: View {
             .onChange(of: bot.projectID, matchTool)
             .onChange(of: bot.cli) { bot.model = "" }
             .sheet(isPresented: $isAddingProject) {
-                ProjectEditorView(project: nil) { bot.projectID = $0.id }
+                ProjectEditorView(project: nil, onSave: { bot.projectID = $0.id })
             }
         }
     }

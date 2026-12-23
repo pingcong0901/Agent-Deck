@@ -9,6 +9,7 @@ struct AskBotIntent: AppIntent {
     @Parameter(title: "Bot") var bot: BotEntity
     @Parameter(title: "Task") var task: String
 
+    @MainActor
     func perform() async throws -> some IntentResult {
         AppStore.shared.send(task, to: bot.id)
         Router.shared.open(bot: bot.id)
