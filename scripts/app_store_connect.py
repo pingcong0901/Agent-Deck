@@ -62,6 +62,17 @@ def get(token, path, **query):
         fail(reason.get(error.code, f"App Store Connect answered {error.code} for {path}."))
 
 
+def print_builds(token, app_id):
+    builds = get(token, "builds", **{"filter[app]": app_id, "sort": "-uploadedDate", "limit": 5})
+    if not builds:
+        print("Builds: none visible yet")
+    for build in builds:
+        about = build["attributes"]
+        beta = get(token, f"builds/{build['id']}/buildBetaDetail")["attributes"]
+        groups = get(token, "betaGroups", **{"filter[builds]": build["id"]})
+        print(f"Build {about['version']}: {about['processingState']}, internal {beta['internalBuildState']}, external {beta['externalBuildState']}, groups {len(groups)}, expired {about['expired']}")
+
+
 def main():
     names = ("APP_STORE_CONNECT_KEY_ID", "APP_STORE_CONNECT_ISSUE_ID", "APP_STORE_CONNECT_P8")
     missing = [name for name in names if not os.environ.get(name, "").strip()]
@@ -75,7 +86,7 @@ def main():
     token = make_token(key_path, key_id, issuer)
 
     wanted = os.environ["DEFAULT_BUNDLE_ID"]
-    apps = [app["attributes"] for app in get(token, "apps", limit=200)]
+    apps = [{**app["attributes"], "id": app["id"]} for app in get(token, "apps", limit=200)]
     print("Apple accepted the API key.")
     match = [a for a in apps if a["bundleId"] == wanted] or [
         a for a in apps if re.sub(r"[^a-z]", "", a["name"].lower()).startswith("agentdeck")
@@ -85,6 +96,9 @@ def main():
         state = "is registered" if wanted in registered else "is not registered yet"
         fail(f"No Agent Deck app in App Store Connect. The bundle ID {wanted} {state}.")
     bundle_id = match[0]["bundleId"]
+    if "--status" in sys.argv:
+        print_builds(token, match[0]["id"])
+        return
     if bundle_id not in registered:
         fail(f"The bundle ID {bundle_id} was not found in the developer account.")
     team_id = registered[bundle_id]

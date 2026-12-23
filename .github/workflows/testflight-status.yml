@@ -1,0 +1,22 @@
+name: TestFlight status
+
+# Read-only: shows how far Apple is with the latest builds.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  status:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Show the latest builds
+        env:
+          APP_STORE_CONNECT_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+          APP_STORE_CONNECT_ISSUE_ID: ${{ secrets.APP_STORE_CONNECT_ISSUE_ID }}
+          APP_STORE_CONNECT_P8: ${{ secrets.APP_STORE_CONNECT_P8 }}
+          DEFAULT_BUNDLE_ID: ${{ vars.BUNDLE_ID || 'com.stellartechstudio.agentdeck' }}
+        run: python3 scripts/app_store_connect.py --status
