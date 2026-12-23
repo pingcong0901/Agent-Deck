@@ -21,18 +21,21 @@ enum Storage {
     private static let stateFile = folder.appending(path: "state.json")
     private static let attachments = folder.appending(path: "Attachments", directoryHint: .isDirectory)
 
-    static func load() -> SavedState? {
-        guard let data = try? Data(contentsOf: stateFile) else { return nil }
-        return try? JSONDecoder().decode(SavedState.self, from: data)
+    /// Nothing is saved yet on a new device. Throws when there is a file that cannot be read.
+    static func load() throws -> SavedState? {
+        guard FileManager.default.fileExists(atPath: stateFile.path(percentEncoded: false)) else { return nil }
+        return try JSONDecoder().decode(SavedState.self, from: Data(contentsOf: stateFile))
     }
 
-    static func save(_ state: SavedState) {
-        do {
-            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-            try JSONEncoder().encode(state).write(to: stateFile, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
-        } catch {
-            assertionFailure("Could not save: \(error)")
-        }
+    static func save(_ state: SavedState) throws {
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try JSONEncoder().encode(state).write(to: stateFile, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+    }
+
+    /// Moves a file that cannot be read out of the way, so the next save does not overwrite it.
+    static func setAsideUnreadableState() throws {
+        let copy = folder.appending(path: "state-unreadable-\(Int(Date.now.timeIntervalSince1970)).json")
+        try FileManager.default.moveItem(at: stateFile, to: copy)
     }
 
     static func erase() {

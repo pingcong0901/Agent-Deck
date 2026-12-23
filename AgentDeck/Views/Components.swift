@@ -98,6 +98,19 @@ extension View {
     /// A full page below a tab: centered title, and no tab bar on iPhone.
     func focusedPage() -> some View { modifier(FocusedPage()) }
 
+    /// Tells the user when something could not be saved, read or added.
+    func problemAlert(_ store: AppStore) -> some View {
+        alert(
+            Text(store.problem?.title ?? "OK"),
+            isPresented: .init(get: { store.problem != nil }, set: { if !$0 { store.problem = nil } }),
+            presenting: store.problem
+        ) { _ in
+            Button("OK") {}
+        } message: {
+            Text($0.message)
+        }
+    }
+
     /// A tab's first page: centered title, below the tab bar on iPad.
     func mainPage(_ title: LocalizedStringKey) -> some View { modifier(MainPage(title: title)) }
 
@@ -148,5 +161,18 @@ private struct MainPage: ViewModifier {
             }
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+/// A text field that keeps its name visible while it is filled in.
+struct LabeledField<Field: View>: View {
+    let title: LocalizedStringKey
+    @ViewBuilder let field: Field
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(title).font(.footnote).foregroundStyle(.secondary)
+            field.accessibilityLabel(title)
+        }
     }
 }

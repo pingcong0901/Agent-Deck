@@ -85,8 +85,10 @@ struct BotEditorView: View {
 
     private var identity: some View {
         Section {
-            TextField("Name", text: $bot.name).accessibilityIdentifier("botName")
-            TextField("What does it do?", text: $bot.role, axis: .vertical).accessibilityIdentifier("botRole")
+            LabeledField(title: "Name") { TextField(text: $bot.name) { Text(verbatim: "Nova") }.accessibilityIdentifier("botName") }
+            LabeledField(title: "What does it do?") {
+                TextField("Builds features", text: $bot.role, axis: .vertical).accessibilityIdentifier("botRole")
+            }
         }
     }
 

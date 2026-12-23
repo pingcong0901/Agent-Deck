@@ -17,6 +17,7 @@ struct RootView: View {
             Tab(value: Router.Section.search, role: .search) { SearchView() }
         }
         .tabBarMinimizeBehavior(.onScrollDown)
+        .problemAlert(store)
         .fullScreenCover(isPresented: .init(get: { !hasSeenWelcome }, set: { hasSeenWelcome = !$0 })) {
             WelcomeView { hasSeenWelcome = true }
         }

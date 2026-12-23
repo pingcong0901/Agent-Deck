@@ -400,7 +400,7 @@ struct ProjectEditorView: View {
     var body: some View {
         Form {
             Section {
-                TextField("Name", text: $project.name).accessibilityIdentifier("projectName")
+                LabeledField(title: "Name") { TextField(text: $project.name) { Text(verbatim: "Shop") }.accessibilityIdentifier("projectName") }
                 Picker("Device", selection: $project.deviceID) {
                     if store.device(project.deviceID) == nil { Text("Choose").tag(project.deviceID) }
                     ForEach(store.devices) { Text($0.name).tag($0.id) }
@@ -460,6 +460,8 @@ struct ProjectEditorView: View {
     }
 
     private func plainField(_ title: LocalizedStringKey, text: Binding<String>) -> some View {
-        TextField(title, text: text).textInputAutocapitalization(.never).autocorrectionDisabled()
+        LabeledField(title: title) {
+            TextField(title, text: text, prompt: Text(verbatim: "")).textInputAutocapitalization(.never).autocorrectionDisabled()
+        }
     }
 }

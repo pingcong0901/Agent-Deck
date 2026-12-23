@@ -140,7 +140,9 @@ private struct RoutineEditorView: View {
     var body: some View {
         Form {
             Section {
-                TextField("What should it do?", text: $routine.title, axis: .vertical).accessibilityIdentifier("routineTitle")
+                LabeledField(title: "What should it do?") {
+                    TextField("Morning news summary", text: $routine.title, axis: .vertical).accessibilityIdentifier("routineTitle")
+                }
                 Picker("Bot", selection: $routine.botID) {
                     if store.bot(routine.botID) == nil { Text("Choose").tag(routine.botID) }
                     ForEach(store.bots) { Text($0.name).tag($0.id) }

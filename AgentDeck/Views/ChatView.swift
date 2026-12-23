@@ -204,7 +204,10 @@ private struct Composer: View {
             Task { await addPhotos(items) }
         }
         .fileImporter(isPresented: $isPickingFiles, allowedContentTypes: [.item], allowsMultipleSelection: true) { result in
-            attachments += ((try? result.get()) ?? []).compactMap(Storage.addFile)
+            let urls = (try? result.get()) ?? []
+            let added = urls.compactMap(Storage.addFile)
+            attachments += added
+            if added.count < urls.count { store.problem = .attachment }
         }
     }
 
@@ -257,6 +260,8 @@ private struct Composer: View {
         for item in items {
             if let data = try? await item.loadTransferable(type: Data.self), let image = Storage.addImage(data) {
                 attachments.append(image)
+            } else {
+                store.problem = .attachment
             }
         }
     }

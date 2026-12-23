@@ -133,8 +133,10 @@ final class AgentDeckUITests: XCTestCase {
         tap(editor)
         capture("flow-editing")
         editor.typeText("Zebra rule ")
+        // The last letters can still be on their way when typeText returns.
+        let typed = expectation(for: NSPredicate(format: "value CONTAINS 'Zebra rule'"), evaluatedWith: editor)
+        wait(for: [typed], timeout: 10)
         capture("flow-edited")
-        XCTAssertTrue((editor.value as? String ?? "").contains("Zebra rule"), "Typed text is missing")
         goBack(in: app)
         XCTAssertTrue(find("file-SOUL.md", in: app).waitForExistence(timeout: 5))
         XCUIDevice.shared.press(.home)
@@ -175,7 +177,14 @@ final class AgentDeckUITests: XCTestCase {
         tap(find("review", in: app))
         tap(find("createPR", in: app))
         XCTAssertTrue(app.staticTexts["Pull request created"].waitForExistence(timeout: 5))
-        if UIDevice.current.userInterfaceIdiom == .phone { goBack(in: app) }
+        XCTAssertTrue(find("createPR", in: app).waitForNonExistence(timeout: 5))
+        XCTAssertTrue(find("botMenu", in: app).waitForExistence(timeout: 5))
+        capture("flow-pr-created")
+        if UIDevice.current.userInterfaceIdiom == .phone {
+            goBack(in: app)
+            XCTAssertTrue(find("newBot", in: app).waitForExistence(timeout: 5))
+            capture("flow-back-to-bots")
+        }
         openTab(2, in: app)
         tap(find("project-Shop", in: app))
         tap(find("pr-42", in: app))

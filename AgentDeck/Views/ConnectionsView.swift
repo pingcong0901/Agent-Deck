@@ -174,11 +174,13 @@ private struct ServerEditorView: View {
     var body: some View {
         Form {
             Section {
-                TextField("Name", text: $name)
-                TextField(text: $address) { Text(verbatim: "https://") }
-                    .keyboardType(.URL)
-                    .textInputAutocapitalization(.never)
-                    .autocorrectionDisabled()
+                LabeledField(title: "Name") { TextField(text: $name) { Text(verbatim: "Notion") } }
+                LabeledField(title: "Address") {
+                    TextField(text: $address) { Text(verbatim: "https://") }
+                        .keyboardType(.URL)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                }
             } footer: {
                 Text("Only add servers you trust. The address must start with https.")
             }

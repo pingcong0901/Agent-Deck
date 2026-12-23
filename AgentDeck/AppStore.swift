@@ -1,5 +1,29 @@
 import Foundation
 import Observation
+import OSLog
+
+/// Something went wrong that the user should know about.
+enum Problem {
+    case save, load, attachment, file
+
+    var title: LocalizedStringResource {
+        switch self {
+        case .save: "Could not save"
+        case .load: "Could not open your saved data"
+        case .attachment: "Could not add the attachment"
+        case .file: "Could not read the file"
+        }
+    }
+
+    var message: LocalizedStringResource {
+        switch self {
+        case .save: "Your latest changes may be lost. Free up space on this device and try again."
+        case .load: "You are seeing sample data. The original file is kept on this device."
+        case .attachment: "Check that the file is available on this device and try again."
+        case .file: "Only text files can be imported."
+        }
+    }
+}
 
 @Observable
 final class AppStore {
@@ -17,14 +41,18 @@ final class AppStore {
     private(set) var history: [SavedConversation] = []
     private(set) var conversations: [Bot.ID: [Message]] = [:]
 
+    var problem: Problem?
+
     private let service: AgentService
+    @ObservationIgnored private var canSave = true
+    @ObservationIgnored private let log = Logger(subsystem: "AgentDeck", category: "Storage")
     @ObservationIgnored private var runs: [Bot.ID: Task<Void, Never>] = [:]
     @ObservationIgnored private var liveRuns: [Bot.ID: String] = [:]
 
     init(service: AgentService) {
         self.service = service
         if UserDefaults.standard.bool(forKey: "resetData") { Storage.erase() }
-        apply(Storage.load() ?? DemoData.state)
+        apply(loadState())
         // A run cannot continue after a relaunch.
         for job in jobs where job.state == .running { stop(job.botID) }
         Task { await LiveRun.endAll() }
@@ -32,16 +60,43 @@ final class AppStore {
 
     // MARK: Saving
 
+    private func loadState() -> SavedState {
+        do {
+            return try Storage.load() ?? DemoData.state
+        } catch {
+            log.error("Could not load: \(error.localizedDescription)")
+            problem = .load
+            do {
+                try Storage.setAsideUnreadableState()
+            } catch {
+                log.error("Could not set the file aside: \(error.localizedDescription)")
+                // Saving now would overwrite the only copy.
+                canSave = false
+            }
+            return DemoData.state
+        }
+    }
+
     func save() {
-        Storage.save(SavedState(
-            bots: bots, devices: devices, projects: projects, tools: tools, jobs: jobs, routines: routines,
-            pullRequests: pullRequests, conversations: conversations, history: history, userFile: userFile
-        ))
+        guard canSave else {
+            problem = .save
+            return
+        }
+        do {
+            try Storage.save(SavedState(
+                bots: bots, devices: devices, projects: projects, tools: tools, jobs: jobs, routines: routines,
+                pullRequests: pullRequests, conversations: conversations, history: history, userFile: userFile
+            ))
+        } catch {
+            log.error("Could not save: \(error.localizedDescription)")
+            problem = .save
+        }
     }
 
     func resetToSampleData() {
         for bot in bots { stopIfBusy(bot.id) }
         Storage.erase()
+        canSave = true
         apply(DemoData.state)
         save()
     }

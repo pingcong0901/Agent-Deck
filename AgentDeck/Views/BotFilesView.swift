@@ -74,7 +74,11 @@ struct BotFilesView: View {
     private func importFile(_ url: URL) {
         let isScoped = url.startAccessingSecurityScopedResource()
         defer { if isScoped { url.stopAccessingSecurityScopedResource() } }
-        if let text = try? String(contentsOf: url, encoding: .utf8) { add(name: url.lastPathComponent, text: text) }
+        guard let text = try? String(contentsOf: url, encoding: .utf8) else {
+            store.problem = .file
+            return
+        }
+        add(name: url.lastPathComponent, text: text)
     }
 }
 
