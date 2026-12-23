@@ -39,7 +39,9 @@ final class AgentDeckUITests: XCTestCase {
 
     @MainActor
     private func tap(_ element: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
-        XCTAssertTrue(element.waitForExistence(timeout: 10), "Missing \(element)", file: file, line: line)
+        let exists = element.waitForExistence(timeout: 10)
+        if !exists { capture("missing-line-\(line)") }
+        XCTAssertTrue(exists, "Missing \(element)", file: file, line: line)
         element.tap()
     }
 
@@ -260,6 +262,7 @@ final class AgentDeckUITests: XCTestCase {
         tap(field)
         field.typeText("123456")
         tap(find("connect", in: app))
+        XCTAssertTrue(field.waitForNonExistence(timeout: 5))
         XCTAssertTrue(app.staticTexts["New Computer"].waitForExistence(timeout: 5))
         tap(app.segmentedControls.buttons["Tools"])
         tap(find("tool-Gmail", in: app))

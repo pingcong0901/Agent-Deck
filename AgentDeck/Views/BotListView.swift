@@ -45,6 +45,8 @@ struct BotListView: View {
                 case nil: ContentUnavailableView("Choose a bot", systemImage: "square.stack")
                 }
             }
+            // iPhone keeps the page alive after going back. It must not keep the tab bar hidden.
+            .environment(\.isPageInFront, router.column == .detail)
         }
     }
 

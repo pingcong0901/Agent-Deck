@@ -132,14 +132,20 @@ extension View {
     }
 }
 
+extension EnvironmentValues {
+    /// False while a page is still alive but behind the list, as in a collapsed split view.
+    @Entry var isPageInFront = true
+}
+
 private struct FocusedPage: ViewModifier {
     @Environment(\.horizontalSizeClass) private var sizeClass
+    @Environment(\.isPageInFront) private var isInFront
 
     func body(content: Content) -> some View {
         content
             .navigationBarTitleDisplayMode(.inline)
             // The iPad tab bar sits at the top and has to stay reachable.
-            .toolbarVisibility(sizeClass == .compact ? .hidden : .automatic, for: .tabBar)
+            .toolbarVisibility(sizeClass == .compact && isInFront ? .hidden : .automatic, for: .tabBar)
     }
 }
 
