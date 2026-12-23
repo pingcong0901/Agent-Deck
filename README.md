@@ -30,9 +30,9 @@ Bot 在用户自己的电脑或服务器上，用用户自己登录的命令行�
 
 | Secret | 内容 |
 |---|---|
-| `ASC_KEY_ID` | App Store Connect API 密钥的 Key ID |
-| `ASC_ISSUER_ID` | 同一页面的 Issuer ID |
-| `ASC_PRIVATE_KEY` | `.p8` 文件的全部文字 |
-| `APPLE_TEAM_ID` | Apple 开发者账号的 Team ID |
+| `APP_STORE_CONNECT_KEY_ID` | App Store Connect API 密钥的 Key ID |
+| `APP_STORE_CONNECT_ISSUE_ID` | 同一页面的 Issuer ID |
+| `APP_STORE_CONNECT_P8` | `.p8` 文件的全部文字 |
 
+密钥需要 Admin 权限。Team ID 会自动查到。
 Bundle ID 默认是 `com.agentdeck.app`，要换就在同一页的 Variables 里添加 `BUNDLE_ID`。
