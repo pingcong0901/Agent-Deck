@@ -98,7 +98,10 @@ struct FileEditorView: View {
     private enum Mode: Hashable { case edit, preview }
 
     @Environment(AppStore.self) private var store
+    @Environment(\.scenePhase) private var scenePhase
     @Binding var file: BotFile
+    /// Typing goes here first. Sending every key through the store lost the last letters.
+    @State private var text: String
     @State private var mode = Mode.edit
     @State private var isConfirmingReset = false
     @FocusState private var isFocused: Bool
@@ -109,11 +112,16 @@ struct FileEditorView: View {
         ("Strict reviewer", "personality.strict"),
     ]
 
+    init(file: Binding<BotFile>) {
+        _file = file
+        _text = State(initialValue: file.wrappedValue.text)
+    }
+
     var body: some View {
         Group {
             switch mode {
             case .edit:
-                TextEditor(text: $file.text)
+                TextEditor(text: $text)
                     .font(.body.monospaced())
                     .focused($isFocused)
                     .scrollDismissesKeyboard(.interactively)
@@ -125,7 +133,7 @@ struct FileEditorView: View {
                     .accessibilityIdentifier("fileText")
             case .preview:
                 ScrollView {
-                    MarkdownText(file.text).padding(20).readableWidth()
+                    MarkdownText(text).padding(20).readableWidth()
                 }
             }
         }
@@ -148,11 +156,11 @@ struct FileEditorView: View {
                 if file.name == BotFile.soul {
                     Menu("Choose a Personality", systemImage: "theatermasks") {
                         ForEach(Self.personalities, id: \.1) { title, key in
-                            Button(title) { file.text = String(localized: String.LocalizationValue(key)) }
+                            Button(title) { text = String(localized: String.LocalizationValue(key)) }
                         }
                     }
                 }
-                ShareLink(item: file.text, subject: Text(verbatim: file.name))
+                ShareLink(item: text, subject: Text(verbatim: file.name))
                 if file.isStandard {
                     Button("Restore Template", systemImage: "arrow.counterclockwise", role: .destructive) { isConfirmingReset = true }
                 }
@@ -160,8 +168,23 @@ struct FileEditorView: View {
             .accessibilityIdentifier("fileMenu")
         }
         .confirmationDialog("Replace your text with the template?", isPresented: $isConfirmingReset, titleVisibility: .visible) {
-            Button("Restore Template", role: .destructive) { file.text = BotFile.template(for: file.name) }
+            Button("Restore Template", role: .destructive) { text = BotFile.template(for: file.name) }
         }
-        .onDisappear { store.save() }
+        .task(id: text) {
+            // Keep the text after a short pause. A new key cancels this and starts over.
+            guard (try? await Task.sleep(for: .milliseconds(400))) != nil else { return }
+            keep()
+        }
+        .onChange(of: scenePhase) { if scenePhase != .active { save() } }
+        .onDisappear(perform: save)
+    }
+
+    private func keep() {
+        if file.text != text { file.text = text }
+    }
+
+    private func save() {
+        keep()
+        store.save()
     }
 }
