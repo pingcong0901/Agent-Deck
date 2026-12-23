@@ -133,6 +133,8 @@ final class AgentDeckUITests: XCTestCase {
         tap(editor)
         capture("flow-editing")
         editor.typeText("Zebra rule ")
+        capture("flow-edited")
+        XCTAssertTrue((editor.value as? String ?? "").contains("Zebra rule"), "Typed text is missing")
         goBack(in: app)
         XCTAssertTrue(find("file-SOUL.md", in: app).waitForExistence(timeout: 5))
         XCUIDevice.shared.press(.home)
@@ -146,7 +148,8 @@ final class AgentDeckUITests: XCTestCase {
         tap(find("file-SOUL.md", in: app))
         let saved = find("fileText", in: app)
         XCTAssertTrue(saved.waitForExistence(timeout: 5))
-        XCTAssertTrue((saved.value as? String ?? "").contains("Zebra rule"))
+        capture("flow-reopened")
+        XCTAssertTrue((saved.value as? String ?? "").contains("Zebra rule"), "Text was not kept: \(saved.value ?? "")")
     }
 
     @MainActor

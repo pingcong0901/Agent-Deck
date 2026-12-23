@@ -25,8 +25,7 @@ struct ProjectsView: View {
                 }
             }
             .background(Color.canvas)
-            .navigationTitle("Projects")
-            .navigationBarTitleDisplayMode(.inline)
+            .mainPage("Projects")
             .projectDestinations()
             .toolbar {
                 Button("New Project", systemImage: "plus") { isAdding = true }

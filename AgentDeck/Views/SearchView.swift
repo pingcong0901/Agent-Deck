@@ -3,6 +3,7 @@ import SwiftUI
 struct SearchView: View {
     @Environment(AppStore.self) private var store
     @Environment(Router.self) private var router
+    @Environment(\.horizontalSizeClass) private var sizeClass
     @State private var query = ""
 
     private var bots: [Bot] {
@@ -47,10 +48,9 @@ struct SearchView: View {
                     ContentUnavailableView.search(text: query)
                 }
             }
-            .navigationTitle("Search")
-            .navigationBarTitleDisplayMode(.inline)
+            .mainPage("Search")
             .projectDestinations()
-            .searchable(text: $query, prompt: Text("Bots, tasks and projects"))
+            .searchable(text: $query, placement: sizeClass == .regular ? .navigationBarDrawer(displayMode: .always) : .automatic, prompt: Text("Bots, tasks and projects"))
         }
     }
 }

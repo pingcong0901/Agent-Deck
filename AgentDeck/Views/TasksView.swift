@@ -47,8 +47,7 @@ struct TasksView: View {
                 .padding(.horizontal, 20)
                 .padding(.vertical, 8)
             }
-            .navigationTitle("Tasks")
-            .navigationBarTitleDisplayMode(.inline)
+            .mainPage("Tasks")
             .toolbar {
                 if section == .routines {
                     Button("New Routine", systemImage: "plus") { isAddingRoutine = true }

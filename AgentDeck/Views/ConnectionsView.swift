@@ -24,8 +24,7 @@ struct ConnectionsView: View {
             .overlay { if section == .devices, store.devices.isEmpty { emptyState } }
             .background(Color.canvas)
             .safeAreaInset(edge: .top) { sectionPicker }
-            .navigationTitle("Connections")
-            .navigationBarTitleDisplayMode(.inline)
+            .mainPage("Connections")
             .toolbar { addButton }
             .navigationDestination(isPresented: $isPairing) { PairDeviceView() }
             .navigationDestination(isPresented: $isAddingServer) { ServerEditorView() }

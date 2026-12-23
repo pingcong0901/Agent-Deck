@@ -98,6 +98,9 @@ extension View {
     /// A full page below a tab: centered title, and no tab bar on iPhone.
     func focusedPage() -> some View { modifier(FocusedPage()) }
 
+    /// A tab's first page: centered title, below the tab bar on iPad.
+    func mainPage(_ title: LocalizedStringKey) -> some View { modifier(MainPage(title: title)) }
+
     /// Keeps text at a comfortable width on iPad.
     func readableWidth() -> some View {
         frame(maxWidth: 720).frame(maxWidth: .infinity)
@@ -124,5 +127,26 @@ private struct FocusedPage: ViewModifier {
             .navigationBarTitleDisplayMode(.inline)
             // The iPad tab bar sits at the top and has to stay reachable.
             .toolbarVisibility(sizeClass == .compact ? .hidden : .automatic, for: .tabBar)
+    }
+}
+
+private struct MainPage: ViewModifier {
+    @Environment(\.horizontalSizeClass) private var sizeClass
+    let title: LocalizedStringKey
+
+    func body(content: Content) -> some View {
+        content
+            .safeAreaInset(edge: .top, spacing: 0) {
+                // The iPad tab bar covers the navigation title.
+                if sizeClass == .regular {
+                    Text(title)
+                        .font(.headline)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 10)
+                        .accessibilityAddTraits(.isHeader)
+                }
+            }
+            .navigationTitle(title)
+            .navigationBarTitleDisplayMode(.inline)
     }
 }
