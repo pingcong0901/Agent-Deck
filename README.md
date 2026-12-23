@@ -35,4 +35,4 @@ Bot 在用户自己的电脑或服务器上，用用户自己登录的命令行�
 | `APP_STORE_CONNECT_P8` | `.p8` 文件的全部文字 |
 
 密钥需要 Admin 权限。Team ID 会自动查到。
-Bundle ID 默认是 `com.agentdeck.app`，要换就在同一页的 Variables 里添加 `BUNDLE_ID`。
+Bundle ID 默认是 `com.stellartechstudio.agentdeck`，要换就在同一页的 Variables 里添加 `BUNDLE_ID`。

@@ -21,7 +21,7 @@ jobs:
           APP_STORE_CONNECT_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
           APP_STORE_CONNECT_ISSUE_ID: ${{ secrets.APP_STORE_CONNECT_ISSUE_ID }}
           APP_STORE_CONNECT_P8: ${{ secrets.APP_STORE_CONNECT_P8 }}
-          DEFAULT_BUNDLE_ID: ${{ vars.BUNDLE_ID || 'com.agentdeck.app' }}
+          DEFAULT_BUNDLE_ID: ${{ vars.BUNDLE_ID || 'com.stellartechstudio.agentdeck' }}
         run: python3 scripts/app_store_connect.py
 
   upload:
@@ -35,7 +35,7 @@ jobs:
           APP_STORE_CONNECT_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
           APP_STORE_CONNECT_ISSUE_ID: ${{ secrets.APP_STORE_CONNECT_ISSUE_ID }}
           APP_STORE_CONNECT_P8: ${{ secrets.APP_STORE_CONNECT_P8 }}
-          DEFAULT_BUNDLE_ID: ${{ vars.BUNDLE_ID || 'com.agentdeck.app' }}
+          DEFAULT_BUNDLE_ID: ${{ vars.BUNDLE_ID || 'com.stellartechstudio.agentdeck' }}
         run: python3 scripts/app_store_connect.py
       - name: Archive
         run: |
