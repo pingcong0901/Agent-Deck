@@ -6,6 +6,12 @@ final class AgentDeckUITests: XCTestCase {
         continueAfterFailure = false
     }
 
+    private static let tabNames = [
+        "en": ["Bots", "Tasks", "Projects", "Connections", "Search"],
+        "zh-Hans": ["Bot", "任务", "项目", "连接", "搜索"],
+        "ms": ["Bot", "Tugasan", "Projek", "Sambungan", "Cari"],
+    ]
+
     @MainActor
     private func launch(language: String = "en", showWelcome: Bool = false, keepData: Bool = false) -> XCUIApplication {
         let app = XCUIApplication()
@@ -38,8 +44,13 @@ final class AgentDeckUITests: XCTestCase {
     }
 
     @MainActor
-    private func openTab(_ index: Int, in app: XCUIApplication) {
-        tap(app.tabBars.buttons.element(boundBy: index))
+    private func openTab(_ index: Int, in app: XCUIApplication, language: String = "en") {
+        if UIDevice.current.userInterfaceIdiom == .pad {
+            // The iPad tab bar is not a tab bar element, so look for its labels.
+            tap(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", Self.tabNames[language]![index])).firstMatch)
+        } else {
+            tap(app.tabBars.buttons.element(boundBy: index))
+        }
     }
 
     @MainActor
@@ -79,14 +90,14 @@ final class AgentDeckUITests: XCTestCase {
         capture("\(language)-07-agent-md")
 
         app = launch(language: language)
-        openTab(1, in: app)
+        openTab(1, in: app, language: language)
         capture("\(language)-08-tasks")
-        openTab(2, in: app)
+        openTab(2, in: app, language: language)
         capture("\(language)-09-projects")
         tap(find("project-Shop", in: app))
         XCTAssertTrue(find("openPreview", in: app).waitForExistence(timeout: 10))
         capture("\(language)-10-project")
-        openTab(3, in: app)
+        openTab(3, in: app, language: language)
         capture("\(language)-11-devices")
         tap(app.segmentedControls.buttons.element(boundBy: 1))
         capture("\(language)-12-tools")
@@ -113,9 +124,13 @@ final class AgentDeckUITests: XCTestCase {
         tap(app.buttons["Files"])
         tap(find("file-SOUL.md", in: app))
         let editor = find("fileText", in: app)
+        capture("flow-editing-0")
         tap(editor)
-        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5))
-        capture("flow-editing")
+        capture("flow-editing-1")
+        if !app.keyboards.firstMatch.exists {
+            editor.coordinate(withNormalizedOffset: CGVector(dx: 0.4, dy: 0.25)).tap()
+            capture("flow-editing-2")
+        }
         editor.typeText("Zebra rule ")
         tap(app.navigationBars.buttons.element(boundBy: 0))
         XCTAssertTrue(find("file-SOUL.md", in: app).waitForExistence(timeout: 5))
@@ -156,7 +171,7 @@ final class AgentDeckUITests: XCTestCase {
         tap(find("review", in: app))
         tap(find("createPR", in: app))
         XCTAssertTrue(app.staticTexts["Pull request created"].waitForExistence(timeout: 5))
-        if app.navigationBars.buttons["Bots"].exists { app.navigationBars.buttons["Bots"].tap() } else { app.navigationBars.buttons.element(boundBy: 0).tap() }
+        if UIDevice.current.userInterfaceIdiom == .phone { app.navigationBars.buttons.element(boundBy: 0).tap() }
         openTab(2, in: app)
         tap(find("project-Shop", in: app))
         tap(find("pr-42", in: app))

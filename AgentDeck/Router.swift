@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import SwiftUI
 
 /// Where the user is. Lets notifications, Siri and the Lock Screen open a bot.
 @Observable
@@ -10,10 +11,13 @@ final class Router {
 
     var section = Section.bots
     var botID: Bot.ID?
+    /// What an iPhone shows: the list or the conversation. iPad shows both.
+    var column = NavigationSplitViewColumn.sidebar
 
     func open(bot id: Bot.ID) {
         section = .bots
         botID = id
+        column = .detail
     }
 
     func open(_ url: URL) {

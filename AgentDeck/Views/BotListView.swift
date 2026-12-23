@@ -3,6 +3,7 @@ import SwiftUI
 struct BotListView: View {
     @Environment(AppStore.self) private var store
     @Environment(Router.self) private var router
+    @Environment(\.horizontalSizeClass) private var sizeClass
     @State private var isAdding = false
     @State private var isShowingSettings = false
 
@@ -10,9 +11,14 @@ struct BotListView: View {
         @Bindable var router = router
 
         // One column on iPhone, list and conversation side by side on iPad.
-        NavigationSplitView {
-            List(store.bots, selection: $router.botID) { bot in
-                NavigationLink(value: bot.id) { BotRow(bot: bot) }
+        NavigationSplitView(preferredCompactColumn: $router.column) {
+            List(store.bots) { bot in
+                let isSelected = sizeClass == .regular && router.botID == bot.id
+                Button { router.open(bot: bot.id) } label: {
+                    BotRow(bot: bot).frame(maxWidth: .infinity, alignment: .leading).contentShape(.rect)
+                }
+                    .listRowBackground(isSelected ? Color.card : Color.clear)
+                    .accessibilityAddTraits(isSelected ? .isSelected : [])
                     .listRowInsets(.init(top: 14, leading: 20, bottom: 14, trailing: 20))
                     .listSectionSeparator(.hidden, edges: .top)
                     .accessibilityIdentifier("bot-\(bot.name)")
