@@ -4,7 +4,11 @@ struct SettingsView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
     @Environment(\.locale) private var locale
+    @Environment(AppStore.self) private var store
     @AppStorage("requireFaceID") private var requireFaceID = false
+    @AppStorage(Notifier.settingKey) private var notifications = false
+    @State private var isConfirmingReset = false
+    @State private var isShowingNotificationHelp = false
 
     private var language: String {
         let code = Bundle.main.preferredLocalizations.first ?? "en"
@@ -16,12 +20,22 @@ struct SettingsView: View {
     }
 
     var body: some View {
+        @Bindable var store = store
+
         NavigationStack {
             Form {
                 Section {
-                    Button {
-                        if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
-                    } label: {
+                    NavigationLink { FileEditorView(file: $store.userFile) } label: {
+                        Label("About You", systemImage: "person.text.rectangle")
+                    }
+                    .accessibilityIdentifier("aboutYou")
+                } footer: {
+                    Text("Saved as USER.md and shared with every bot.")
+                }
+                .listRowBackground(Color.card)
+
+                Section {
+                    Button(action: openSystemSettings) {
                         LabeledContent {
                             HStack(spacing: 6) {
                                 Text(language)
@@ -46,6 +60,10 @@ struct SettingsView: View {
                         Label("Confirm with Face ID", systemImage: "faceid")
                     }
                     .tint(.green)
+                    Toggle(isOn: .init(get: { notifications }, set: { setNotifications($0) })) {
+                        Label("Notifications", systemImage: "bell")
+                    }
+                    .tint(.green)
                 } footer: {
                     Text("Ask for Face ID or your passcode before you allow an action.")
                 }
@@ -57,19 +75,41 @@ struct SettingsView: View {
                     } label: {
                         Label("Version", systemImage: "info.circle")
                     }
+                    Button("Reset to Sample Data", role: .destructive) { isConfirmingReset = true }
+                        .tint(.red)
+                        .confirmationDialog("Erase everything and start over?", isPresented: $isConfirmingReset, titleVisibility: .visible) {
+                            Button("Erase and Reset", role: .destructive) { store.resetToSampleData() }
+                        }
                 } footer: {
-                    Text("This version shows sample data. Nothing is sent or saved.")
+                    Text("Bots give sample answers in this version. What you write stays on this device.")
                 }
                 .listRowBackground(Color.card)
             }
             .canvasList()
             .navigationTitle("Settings")
             .navigationBarTitleDisplayMode(.inline)
+            .alert("Notifications are off", isPresented: $isShowingNotificationHelp) {
+                Button("Open Settings") { openSystemSettings() }
+                Button("Cancel", role: .cancel) {}
+            } message: {
+                Text("Allow notifications for Agent Deck in the Settings app.")
+            }
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button(role: .close) { dismiss() }
                 }
             }
+        }
+    }
+
+    private func openSystemSettings() {
+        if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
+    }
+
+    private func setNotifications(_ isOn: Bool) {
+        guard isOn else { return notifications = false }
+        Task {
+            if await Notifier.requestPermission() { notifications = true } else { isShowingNotificationHelp = true }
         }
     }
 

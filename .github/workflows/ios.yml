@@ -19,7 +19,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        appearance: [light, dark]
+        include:
+          - { name: light, device: iPhone, appearance: light }
+          - { name: dark, device: iPhone, appearance: dark }
+          - { name: ipad, device: iPad, appearance: light }
     steps:
       - uses: actions/checkout@v4
       - name: Build
@@ -36,7 +39,7 @@ jobs:
           grep -E "warning:" build.log | sort -u || true
       - name: Boot a simulator
         run: |
-          udid=$(xcrun simctl list devices available -j | jq -r '[.devices | to_entries[] | select(.key | contains("iOS-26")) | .value[] | select(.name | startswith("iPhone") and contains("Pro") and (contains("Max") | not))] | last | .udid')
+          udid=$(xcrun simctl list devices available -j | jq -r --arg kind "${{ matrix.device }}" '[.devices | to_entries[] | select(.key | contains("iOS-26")) | .value[] | select(.name | startswith($kind) and contains("Pro") and (contains("Max") | not))] | last | .udid')
           echo "UDID=$udid" >> "$GITHUB_ENV"
           xcrun simctl boot "$udid"
           xcrun simctl bootstatus "$udid" -b
@@ -56,8 +59,14 @@ jobs:
           mkdir -p screenshots
           jq -r '.[].attachments[] | [.exportedFileName, .suggestedHumanReadableName] | @tsv' raw/manifest.json |
             while IFS=$'\t' read -r file name; do cp "raw/$file" "screenshots/$(echo "$name" | sed -E 's/_[0-9]+_[0-9A-F-]{36}//')"; done
+          # Small copies in the log, for reviewers who cannot download artifacts.
+          cd screenshots
+          for file in *.png; do
+            sips -Z 900 -s format jpeg -s formatOptions 45 "$file" --out "$RUNNER_TEMP/small.jpg" > /dev/null
+            echo "SHOT ${file%.png} $(base64 -i "$RUNNER_TEMP/small.jpg" | tr -d '\n')"
+          done
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: screenshots-${{ matrix.appearance }}
+          name: screenshots-${{ matrix.name }}
           path: screenshots

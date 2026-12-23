@@ -7,9 +7,12 @@ final class AgentDeckUITests: XCTestCase {
     }
 
     @MainActor
-    private func launch(language: String = "en", showWelcome: Bool = false) -> XCUIApplication {
+    private func launch(language: String = "en", showWelcome: Bool = false, keepData: Bool = false) -> XCUIApplication {
         let app = XCUIApplication()
-        app.launchArguments = ["-AppleLanguages", "(\(language))", "-hasSeenWelcome", showWelcome ? "NO" : "YES", "-requireFaceID", "NO"]
+        app.launchArguments = [
+            "-AppleLanguages", "(\(language))", "-requireFaceID", "NO", "-notifications", "NO",
+            "-hasSeenWelcome", showWelcome ? "NO" : "YES", "-resetData", keepData ? "NO" : "YES",
+        ]
         app.launch()
         return app
     }
@@ -24,120 +27,247 @@ final class AgentDeckUITests: XCTestCase {
     }
 
     @MainActor
+    private func find(_ id: String, in app: XCUIApplication) -> XCUIElement {
+        app.descendants(matching: .any).matching(identifier: id).firstMatch
+    }
+
+    @MainActor
     private func tap(_ element: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
         XCTAssertTrue(element.waitForExistence(timeout: 10), "Missing \(element)", file: file, line: line)
         element.tap()
     }
 
     @MainActor
+    private func openTab(_ index: Int, in app: XCUIApplication) {
+        tap(app.tabBars.buttons.element(boundBy: index))
+    }
+
+    @MainActor
+    private func openBot(_ name: String, in app: XCUIApplication) {
+        tap(find("bot-\(name)", in: app))
+        XCTAssertTrue(find("botMenu", in: app).waitForExistence(timeout: 10))
+    }
+
+    // MARK: Screens
+
+    @MainActor
     private func tour(_ language: String) {
-        let app = launch(language: language)
-        XCTAssertTrue(app.buttons["newBot"].waitForExistence(timeout: 20))
-        capture("\(language)-1-bots")
-        tap(app.buttons["bot-Nova"])
-        XCTAssertTrue(app.buttons["allow"].waitForExistence(timeout: 10))
-        capture("\(language)-2-chat")
-        tap(app.navigationBars.buttons.element(boundBy: 0))
-        tap(app.buttons["bot-Atlas"])
-        tap(app.buttons["review"])
-        XCTAssertTrue(app.buttons["createPR"].waitForExistence(timeout: 10))
-        capture("\(language)-3-changes")
-        app.terminate()
+        var app = launch(language: language)
+        XCTAssertTrue(find("newBot", in: app).waitForExistence(timeout: 20))
+        capture("\(language)-01-bots")
+        openBot("Ada", in: app)
+        capture("\(language)-02-lead")
+        tap(find("delegation-Nova", in: app))
+        XCTAssertTrue(find("allow", in: app).waitForExistence(timeout: 10))
+        capture("\(language)-03-chat")
 
-        let second = launch(language: language)
-        tap(second.buttons["newBot"])
-        capture("\(language)-4-new-bot")
-        second.terminate()
+        app = launch(language: language)
+        openBot("Atlas", in: app)
+        tap(find("review", in: app))
+        XCTAssertTrue(find("createPR", in: app).waitForExistence(timeout: 10))
+        capture("\(language)-04-changes")
 
-        let third = launch(language: language)
-        tap(third.tabBars.buttons.element(boundBy: 1))
-        capture("\(language)-5-tasks")
-        tap(third.tabBars.buttons.element(boundBy: 2))
-        capture("\(language)-6-devices")
-        tap(third.buttons["connectDevice"])
-        capture("\(language)-7-pair")
-        third.terminate()
+        app = launch(language: language)
+        tap(find("newBot", in: app))
+        XCTAssertTrue(find("botName", in: app).waitForExistence(timeout: 10))
+        capture("\(language)-05-new-bot")
+        tap(find("botFiles", in: app))
+        XCTAssertTrue(find("file-AGENT.md", in: app).waitForExistence(timeout: 10))
+        capture("\(language)-06-files")
+        tap(find("file-AGENT.md", in: app))
+        XCTAssertTrue(find("fileText", in: app).waitForExistence(timeout: 10))
+        capture("\(language)-07-agent-md")
 
-        let fourth = launch(language: language)
-        tap(fourth.buttons["settings"])
-        capture("\(language)-8-settings")
-        fourth.terminate()
+        app = launch(language: language)
+        openTab(1, in: app)
+        capture("\(language)-08-tasks")
+        openTab(2, in: app)
+        capture("\(language)-09-projects")
+        tap(find("project-Shop", in: app))
+        XCTAssertTrue(find("openPreview", in: app).waitForExistence(timeout: 10))
+        capture("\(language)-10-project")
+        openTab(3, in: app)
+        capture("\(language)-11-devices")
+        tap(app.segmentedControls.buttons.element(boundBy: 1))
+        capture("\(language)-12-tools")
+
+        app = launch(language: language)
+        tap(find("settings", in: app))
+        capture("\(language)-13-settings")
 
         _ = launch(language: language, showWelcome: true)
-        capture("\(language)-9-welcome")
+        capture("\(language)-14-welcome")
     }
 
     @MainActor func testTourEnglish() { tour("en") }
     @MainActor func testTourChinese() { tour("zh-Hans") }
     @MainActor func testTourMalay() { tour("ms") }
 
+    // MARK: Flows
+
     @MainActor
-    func testApproveThenCreatePullRequest() {
+    func testEditedFileIsKeptAfterRelaunch() {
+        var app = launch()
+        openBot("Nova", in: app)
+        tap(find("botMenu", in: app))
+        tap(app.buttons["Files"])
+        tap(find("file-SOUL.md", in: app))
+        let editor = find("fileText", in: app)
+        tap(editor)
+        editor.typeText("Zebra rule ")
+        tap(app.navigationBars.buttons.element(boundBy: 0))
+        XCTAssertTrue(find("file-SOUL.md", in: app).waitForExistence(timeout: 5))
+        XCUIDevice.shared.press(.home)
+        Thread.sleep(forTimeInterval: 1)
+        app.terminate()
+
+        app = launch(keepData: true)
+        openBot("Nova", in: app)
+        tap(find("botMenu", in: app))
+        tap(app.buttons["Files"])
+        tap(find("file-SOUL.md", in: app))
+        let saved = find("fileText", in: app)
+        XCTAssertTrue(saved.waitForExistence(timeout: 5))
+        XCTAssertTrue((saved.value as? String ?? "").contains("Zebra rule"))
+    }
+
+    @MainActor
+    func testAddOwnFile() {
         let app = launch()
-        tap(app.buttons["bot-Nova"])
-        tap(app.buttons["allow"])
-        tap(app.buttons["review"])
-        tap(app.buttons["createPR"])
+        openBot("Nova", in: app)
+        tap(find("botMenu", in: app))
+        tap(app.buttons["Files"])
+        tap(find("addFile", in: app))
+        tap(app.buttons["New File"])
+        let field = app.alerts.textFields.firstMatch
+        tap(field)
+        field.typeText("STYLE")
+        tap(app.alerts.buttons["Create"])
+        XCTAssertTrue(find("file-STYLE.md", in: app).waitForExistence(timeout: 5))
+    }
+
+    @MainActor
+    func testApproveCreateAndMergePullRequest() {
+        let app = launch()
+        openBot("Nova", in: app)
+        tap(find("allow", in: app))
+        tap(find("review", in: app))
+        tap(find("createPR", in: app))
         XCTAssertTrue(app.staticTexts["Pull request created"].waitForExistence(timeout: 5))
+        if app.navigationBars.buttons["Bots"].exists { app.navigationBars.buttons["Bots"].tap() } else { app.navigationBars.buttons.element(boundBy: 0).tap() }
+        openTab(2, in: app)
+        tap(find("project-Shop", in: app))
+        tap(find("pr-42", in: app))
+        capture("flow-pull-request")
+        tap(find("merge", in: app))
+        tap(app.buttons.matching(NSPredicate(format: "label == 'Merge' AND identifier != 'merge'")).firstMatch)
+        XCTAssertTrue(app.staticTexts["Merged"].waitForExistence(timeout: 5))
+    }
+
+    @MainActor
+    func testLeadHandsWorkToTheTeam() {
+        let app = launch()
+        openBot("Ada", in: app)
+        let field = find("messageField", in: app)
+        tap(field)
+        field.typeText("Polish the footer")
+        tap(find("send", in: app))
+        XCTAssertTrue(find("delegation-Atlas", in: app).waitForExistence(timeout: 10))
+        capture("flow-delegated")
     }
 
     @MainActor
     func testSendThenStop() {
         let app = launch()
-        tap(app.buttons["bot-Atlas"])
-        let field = app.descendants(matching: .any)["messageField"].firstMatch
+        openBot("Atlas", in: app)
+        let field = find("messageField", in: app)
         tap(field)
         field.typeText("Fix the footer")
-        tap(app.buttons["send"])
+        tap(find("send", in: app))
         XCTAssertTrue(app.staticTexts["Fix the footer"].waitForExistence(timeout: 5))
-        tap(app.buttons["stop"])
-        XCTAssertTrue(app.buttons["send"].waitForExistence(timeout: 5))
+        tap(find("stop", in: app))
+        XCTAssertTrue(find("send", in: app).waitForExistence(timeout: 5))
         capture("flow-stopped")
+    }
+
+    @MainActor
+    func testLiveActivity() {
+        let app = launch()
+        openBot("Atlas", in: app)
+        let field = find("messageField", in: app)
+        tap(field)
+        field.typeText("Fix the footer")
+        tap(find("send", in: app))
+        XCTAssertTrue(find("stop", in: app).waitForExistence(timeout: 5))
+        XCUIDevice.shared.press(.home)
+        Thread.sleep(forTimeInterval: 1.5)
+        capture("flow-live-activity")
     }
 
     @MainActor
     func testCreateBot() {
         let app = launch()
-        tap(app.buttons["newBot"])
-        XCTAssertTrue(app.buttons["saveBot"].waitForExistence(timeout: 5))
-        XCTAssertFalse(app.buttons["saveBot"].isEnabled)
-        for (id, text) in [("botName", "Zed"), ("botRole", "Writes docs"), ("botFolder", "~/docs")] {
-            let field = app.descendants(matching: .any)[id].firstMatch
+        tap(find("newBot", in: app))
+        let save = find("saveBot", in: app)
+        XCTAssertTrue(save.waitForExistence(timeout: 5))
+        XCTAssertFalse(save.isEnabled)
+        for (id, text) in [("botName", "Zed"), ("botRole", "Writes docs")] {
+            let field = find(id, in: app)
             tap(field)
             field.typeText(text)
         }
-        tap(app.buttons["saveBot"])
-        tap(app.buttons["bot-Zed"])
-        XCTAssertTrue(app.descendants(matching: .any)["messageField"].firstMatch.waitForExistence(timeout: 5))
+        tap(save)
+        openBot("Zed", in: app)
+        XCTAssertTrue(find("messageField", in: app).waitForExistence(timeout: 5))
         capture("flow-empty-chat")
     }
 
     @MainActor
-    func testPairDevice() {
+    func testConnectDeviceAndTool() {
         let app = launch()
-        tap(app.tabBars.buttons["Devices"])
-        tap(app.buttons["connectDevice"])
+        openTab(3, in: app)
+        tap(find("connectDevice", in: app))
         let field = app.textFields["pairingCode"]
         tap(field)
         field.typeText("123456")
-        tap(app.buttons["connect"])
+        tap(find("connect", in: app))
         XCTAssertTrue(app.staticTexts["New Computer"].waitForExistence(timeout: 5))
+        tap(app.segmentedControls.buttons["Tools"])
+        tap(find("tool-Gmail", in: app))
+        tap(find("toggleTool", in: app))
+        XCTAssertTrue(find("tool-Gmail", in: app).waitForExistence(timeout: 5))
+        capture("flow-tools")
+    }
+
+    @MainActor
+    func testPreviewAndSource() {
+        let app = launch()
+        openTab(2, in: app)
+        tap(find("project-Shop", in: app))
+        tap(find("openPreview", in: app))
+        XCTAssertTrue(app.webViews.staticTexts["Checkout"].waitForExistence(timeout: 20))
+        capture("flow-preview")
+        tap(app.navigationBars.buttons.element(boundBy: 0))
+        app.swipeUp()
+        tap(find("node-package.json", in: app))
+        XCTAssertTrue(find("askAboutFile", in: app).waitForExistence(timeout: 5))
+        capture("flow-source")
     }
 
     @MainActor
     func testAddRoutineAndSearch() {
         let app = launch()
-        tap(app.tabBars.buttons["Tasks"])
-        tap(app.buttons["Routines"])
-        tap(app.buttons["newRoutine"])
-        let field = app.descendants(matching: .any)["routineTitle"].firstMatch
+        openTab(1, in: app)
+        tap(app.segmentedControls.buttons["Routines"])
+        tap(find("newRoutine", in: app))
+        let field = find("routineTitle", in: app)
         tap(field)
         field.typeText("Weekly backup")
-        tap(app.buttons["saveRoutine"])
+        tap(find("saveRoutine", in: app))
         XCTAssertTrue(app.staticTexts["Weekly backup"].waitForExistence(timeout: 5))
         capture("flow-routines")
 
-        tap(app.tabBars.buttons["Search"])
+        openTab(4, in: app)
         let search = app.searchFields.firstMatch
         tap(search)
         search.typeText("Iris")

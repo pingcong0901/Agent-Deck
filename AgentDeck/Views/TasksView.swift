@@ -4,8 +4,10 @@ struct TasksView: View {
     private enum Section: Hashable { case activity, routines }
 
     @Environment(AppStore.self) private var store
+    @Environment(Router.self) private var router
     @State private var section = Section.activity
     @State private var isAddingRoutine = false
+    @State private var editing: Routine?
 
     var body: some View {
         @Bindable var store = store
@@ -15,12 +17,22 @@ struct TasksView: View {
                 switch section {
                 case .activity:
                     ForEach(store.jobs) { job in
-                        NavigationLink(value: job.botID) { JobRow(job: job) }
+                        Button { router.open(bot: job.botID) } label: { JobRow(job: job) }
                             .listSectionSeparator(.hidden, edges: .top)
                     }
                 case .routines:
-                    ForEach($store.routines) { RoutineRow(routine: $0).listSectionSeparator(.hidden, edges: .top) }
-                        .onDelete { store.routines.remove(atOffsets: $0) }
+                    ForEach($store.routines) { $routine in
+                        RoutineRow(routine: $routine) { editing = routine }
+                            .listSectionSeparator(.hidden, edges: .top)
+                            .swipeActions(edge: .leading) {
+                                Button("Run Now", systemImage: "play.fill") { store.runNow(routine.id) }
+                                    .disabled(!store.canRun(routine))
+                            }
+                    }
+                    .onDelete { offsets in
+                        store.routines.remove(atOffsets: offsets)
+                        store.save()
+                    }
                 }
             }
             .listStyle(.plain)
@@ -36,7 +48,6 @@ struct TasksView: View {
                 .padding(.vertical, 8)
             }
             .navigationTitle("Tasks")
-            .navigationDestination(for: Bot.ID.self) { ChatView(botID: $0) }
             .toolbar {
                 if section == .routines {
                     Button("New Routine", systemImage: "plus") { isAddingRoutine = true }
@@ -44,7 +55,8 @@ struct TasksView: View {
                         .accessibilityIdentifier("newRoutine")
                 }
             }
-            .sheet(isPresented: $isAddingRoutine) { RoutineEditorView() }
+            .sheet(isPresented: $isAddingRoutine) { RoutineEditorView(routine: nil) }
+            .sheet(item: $editing) { RoutineEditorView(routine: $0) }
         }
     }
 
@@ -80,55 +92,73 @@ struct JobRow: View {
 private struct RoutineRow: View {
     @Environment(AppStore.self) private var store
     @Binding var routine: Routine
+    let onEdit: () -> Void
 
     var body: some View {
-        Toggle(isOn: $routine.isOn) {
-            HStack(spacing: 14) {
-                BotAvatar(symbol: store.bot(routine.botID)?.symbol ?? "clock", size: 42)
-                VStack(alignment: .leading, spacing: 5) {
-                    Text(routine.title).font(.body.weight(.medium))
-                    HStack(spacing: 6) {
-                        Text(routine.repeats.title)
-                        Text(routine.time, format: .dateTime.hour().minute())
-                    }
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                }
-            }
+        HStack(spacing: 14) {
+            Button(action: onEdit) { summary }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("routine-\(routine.title)")
+            Toggle("On", isOn: $routine.isOn).labelsHidden().tint(.green)
         }
-        .tint(.green)
         .padding(.vertical, 8)
+    }
+
+    private var summary: some View {
+        HStack(spacing: 14) {
+            BotAvatar(symbol: store.bot(routine.botID)?.symbol ?? "clock", size: 42)
+            VStack(alignment: .leading, spacing: 5) {
+                Text(routine.title).font(.body.weight(.medium))
+                HStack(spacing: 6) {
+                    Text(routine.repeats.title)
+                    Text(routine.time, format: .dateTime.hour().minute())
+                }
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            }
+            Spacer(minLength: 0)
+        }
+        .contentShape(.rect)
     }
 }
 
 private struct RoutineEditorView: View {
     @Environment(AppStore.self) private var store
     @Environment(\.dismiss) private var dismiss
-    @State private var title = ""
-    @State private var botID: Bot.ID?
-    @State private var time = Date.now
-    @State private var repeats = Routine.Repeat.daily
+    private let isNew: Bool
+    @State private var routine: Routine
+
+    init(routine: Routine?) {
+        isNew = routine == nil
+        _routine = State(initialValue: routine ?? Routine(botID: UUID(), title: "", time: .now, repeats: .daily))
+    }
+
+    private var isValid: Bool {
+        store.bot(routine.botID) != nil && !routine.title.trimmingCharacters(in: .whitespaces).isEmpty
+    }
 
     var body: some View {
         NavigationStack {
             Form {
                 Section {
-                    TextField("What should it do?", text: $title, axis: .vertical).accessibilityIdentifier("routineTitle")
-                    Picker("Bot", selection: $botID) {
-                        ForEach(store.bots) { Text($0.name).tag(Optional($0.id)) }
+                    TextField("What should it do?", text: $routine.title, axis: .vertical).accessibilityIdentifier("routineTitle")
+                    Picker("Bot", selection: $routine.botID) {
+                        if store.bot(routine.botID) == nil { Text("Choose").tag(routine.botID) }
+                        ForEach(store.bots) { Text($0.name).tag($0.id) }
                     }
                 }
                 .listRowBackground(Color.card)
                 Section {
-                    Picker("Repeat", selection: $repeats) {
+                    Picker("Repeat", selection: $routine.repeats) {
                         ForEach(Routine.Repeat.allCases) { Text($0.title).tag($0) }
                     }
-                    DatePicker("Time", selection: $time, displayedComponents: .hourAndMinute)
+                    DatePicker("Time", selection: $routine.time, displayedComponents: .hourAndMinute)
                 }
                 .listRowBackground(Color.card)
+                if !isNew { runs.listRowBackground(Color.card) }
             }
             .canvasList()
-            .navigationTitle("New Routine")
+            .navigationTitle(isNew ? Text("New Routine") : Text("Edit Routine"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -136,15 +166,30 @@ private struct RoutineEditorView: View {
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button(role: .confirm) {
-                        if let botID { store.routines.append(Routine(botID: botID, title: title, time: time, repeats: repeats)) }
+                        store.save(routine)
                         dismiss()
                     }
-                    .disabled(botID == nil || title.trimmingCharacters(in: .whitespaces).isEmpty)
+                    .disabled(!isValid)
                     .accessibilityIdentifier("saveRoutine")
                 }
             }
-            .onAppear { botID = botID ?? store.bots.first?.id }
+            .onAppear {
+                if isNew, store.bot(routine.botID) == nil, let first = store.bots.first { routine.botID = first.id }
+            }
         }
         .presentationDetents([.medium, .large])
+    }
+
+    private var runs: some View {
+        Section("Recent Runs") {
+            if routine.runs.isEmpty { Text("Not run yet").foregroundStyle(.secondary) }
+            ForEach(routine.runs.prefix(10), id: \.self) { date in
+                Label {
+                    Text(date, format: .dateTime.weekday().day().month().hour().minute())
+                } icon: {
+                    Image(systemName: "checkmark.circle")
+                }
+            }
+        }
     }
 }

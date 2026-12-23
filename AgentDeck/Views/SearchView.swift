@@ -2,6 +2,7 @@ import SwiftUI
 
 struct SearchView: View {
     @Environment(AppStore.self) private var store
+    @Environment(Router.self) private var router
     @State private var query = ""
 
     private var bots: [Bot] {
@@ -12,17 +13,28 @@ struct SearchView: View {
         store.jobs.filter { $0.title.localizedStandardContains(query) }
     }
 
+    private var projects: [Project] {
+        store.projects.filter { $0.name.localizedStandardContains(query) || $0.repository.localizedStandardContains(query) }
+    }
+
     var body: some View {
         NavigationStack {
             List {
                 if !bots.isEmpty {
                     Section("Bots") {
-                        ForEach(bots) { bot in NavigationLink(value: bot.id) { BotRow(bot: bot) } }
+                        ForEach(bots) { bot in Button { router.open(bot: bot.id) } label: { BotRow(bot: bot) } }
                     }
                 }
                 if !jobs.isEmpty {
                     Section("Tasks") {
-                        ForEach(jobs) { job in NavigationLink(value: job.botID) { JobRow(job: job) } }
+                        ForEach(jobs) { job in Button { router.open(bot: job.botID) } label: { JobRow(job: job) } }
+                    }
+                }
+                if !projects.isEmpty {
+                    Section("Projects") {
+                        ForEach(projects) { project in
+                            NavigationLink(value: ProjectRoute.project(project.id)) { ProjectRow(project: project) }
+                        }
                     }
                 }
             }
@@ -30,14 +42,14 @@ struct SearchView: View {
             .background(Color.canvas)
             .overlay {
                 if query.isEmpty {
-                    ContentUnavailableView("Search bots and tasks", systemImage: "magnifyingglass")
-                } else if bots.isEmpty, jobs.isEmpty {
+                    ContentUnavailableView("Search bots, tasks and projects", systemImage: "magnifyingglass")
+                } else if bots.isEmpty, jobs.isEmpty, projects.isEmpty {
                     ContentUnavailableView.search(text: query)
                 }
             }
             .navigationTitle("Search")
-            .navigationDestination(for: Bot.ID.self) { ChatView(botID: $0) }
-            .searchable(text: $query, prompt: Text("Bots and tasks"))
+            .projectDestinations()
+            .searchable(text: $query, prompt: Text("Bots, tasks and projects"))
         }
     }
 }

@@ -2,19 +2,24 @@ import Foundation
 
 // MARK: - Bots
 
-struct Bot: Identifiable, Hashable {
+struct Bot: Identifiable, Hashable, Codable {
     var id = UUID()
     var name: String
     var role: String
     var symbol: String
     var cli: CLIKind
-    var deviceID: Device.ID
-    var folder: String
+    /// Empty means the tool's own default.
+    var model = ""
+    var projectID: Project.ID
     var approval: ApprovalMode = .ask
     var isPaused = false
+    /// A lead splits work up and hands it to the other bots.
+    var isLead = false
+    var files: [BotFile] = BotFile.starterFiles
+    var toolIDs: Set<ToolLink.ID> = []
 }
 
-enum CLIKind: String, CaseIterable, Identifiable {
+enum CLIKind: String, CaseIterable, Identifiable, Codable {
     case claudeCode, codex, gemini
 
     var id: Self { self }
@@ -27,9 +32,17 @@ enum CLIKind: String, CaseIterable, Identifiable {
         case .gemini: "Gemini CLI"
         }
     }
+
+    /// Short names the tool itself understands. Anything else can be typed in.
+    var models: [String] {
+        switch self {
+        case .claudeCode: ["opus", "sonnet", "haiku"]
+        case .codex, .gemini: []
+        }
+    }
 }
 
-enum ApprovalMode: String, CaseIterable, Identifiable {
+enum ApprovalMode: String, CaseIterable, Identifiable, Codable {
     case ask, automatic
 
     var id: Self { self }
@@ -56,9 +69,61 @@ enum BotStatus {
     }
 }
 
-// MARK: - Devices
+// MARK: - Instruction files
 
-struct Device: Identifiable, Hashable {
+/// A Markdown file the bot reads before it works.
+struct BotFile: Identifiable, Hashable, Codable {
+    var id = UUID()
+    var name: String
+    var text: String
+
+    static let agent = "AGENT.md"
+    static let soul = "SOUL.md"
+    static let memory = "MEMORY.md"
+    static let tools = "TOOLS.md"
+    static let user = "USER.md"
+    static let standardNames = [agent, soul, memory, tools]
+
+    var isStandard: Bool { Self.standardNames.contains(name) || name == Self.user }
+
+    static var starterFiles: [BotFile] {
+        standardNames.map { BotFile(name: $0, text: template(for: $0)) }
+    }
+
+    static func template(for name: String) -> String {
+        switch name {
+        case agent: String(localized: "template.agent")
+        case soul: String(localized: "template.soul")
+        case memory: String(localized: "template.memory")
+        case tools: String(localized: "template.tools")
+        case user: String(localized: "template.user")
+        default: ""
+        }
+    }
+
+    static func purpose(of name: String) -> LocalizedStringResource {
+        switch name {
+        case agent: "What it does and the rules it follows"
+        case soul: "Personality and tone"
+        case memory: "What it should remember"
+        case tools: "How to use its tools"
+        case user: "About you, shared with every bot"
+        default: "Your own file"
+        }
+    }
+
+    /// Turns what was typed into a safe Markdown file name.
+    static func cleanName(_ typed: String) -> String {
+        var name = typed.trimmingCharacters(in: .whitespacesAndNewlines)
+        name = name.components(separatedBy: CharacterSet(charactersIn: "/\\:")).joined(separator: "-")
+        guard !name.isEmpty else { return "" }
+        return name.lowercased().hasSuffix(".md") ? name : name + ".md"
+    }
+}
+
+// MARK: - Devices, projects and tools
+
+struct Device: Identifiable, Hashable, Codable {
     var id = UUID()
     var name: String
     var symbol: String
@@ -67,9 +132,74 @@ struct Device: Identifiable, Hashable {
     var clis: [CLIKind]
 }
 
+struct Project: Identifiable, Hashable, Codable {
+    var id = UUID()
+    var name: String
+    var deviceID: Device.ID
+    var folder: String
+    /// "owner/name", or empty.
+    var repository = ""
+    var branch = "main"
+    var files: [FileNode] = []
+    var previewHTML = ""
+
+    func node(at path: [String]) -> FileNode? {
+        var nodes = files
+        var found: FileNode?
+        for name in path {
+            found = nodes.first { $0.name == name }
+            nodes = found?.children ?? []
+        }
+        return found
+    }
+}
+
+struct FileNode: Hashable, Codable, Identifiable {
+    var name: String
+    var text = ""
+    /// Nil for a file.
+    var children: [FileNode]?
+
+    var id: String { name }
+}
+
+struct PullRequest: Identifiable, Hashable, Codable {
+    enum State: String, Codable {
+        case open, merged, closed
+
+        var title: LocalizedStringResource {
+            switch self {
+            case .open: "Open"
+            case .merged: "Merged"
+            case .closed: "Closed"
+            }
+        }
+    }
+
+    var id = UUID()
+    var projectID: Project.ID
+    var botID: Bot.ID
+    var number: Int
+    var changes: ChangeSet
+    var date = Date.now
+    var state: State = .open
+}
+
+/// A service or MCP server that bots may use.
+struct ToolLink: Identifiable, Hashable, Codable {
+    var id = UUID()
+    var name: String
+    var symbol: String
+    var isConnected = false
+    /// Set for servers the user added.
+    var address = ""
+
+    var isCustom: Bool { !address.isEmpty }
+}
+
 // MARK: - Tasks
 
-struct Job: Identifiable, Hashable {
+struct Job: Identifiable, Hashable, Codable {
     var id = UUID()
     var botID: Bot.ID
     var title: String
@@ -77,7 +207,7 @@ struct Job: Identifiable, Hashable {
     var state: JobState
 }
 
-enum JobState {
+enum JobState: String, Codable {
     case running, waiting, done, stopped
 
     var title: LocalizedStringResource {
@@ -90,15 +220,17 @@ enum JobState {
     }
 }
 
-struct Routine: Identifiable, Hashable {
+struct Routine: Identifiable, Hashable, Codable {
     var id = UUID()
     var botID: Bot.ID
     var title: String
     var time: Date
     var repeats: Repeat
     var isOn = true
+    /// Newest first.
+    var runs: [Date] = []
 
-    enum Repeat: String, CaseIterable, Identifiable {
+    enum Repeat: String, CaseIterable, Identifiable, Codable {
         case daily, weekdays, weekly
 
         var id: Self { self }
@@ -115,11 +247,31 @@ struct Routine: Identifiable, Hashable {
 
 // MARK: - Conversation
 
-struct Message: Identifiable, Hashable {
-    enum Content: Hashable {
-        case user(String)
+/// An earlier conversation that was put away.
+struct SavedConversation: Identifiable, Hashable, Codable {
+    var id = UUID()
+    var botID: Bot.ID
+    var title: String
+    var date: Date
+    var messages: [Message]
+}
+
+struct Attachment: Identifiable, Hashable, Codable {
+    var id = UUID()
+    var name: String
+    var isImage: Bool
+    /// File name inside the app's attachment folder.
+    var storedName: String
+}
+
+struct Message: Identifiable, Hashable, Codable {
+    enum Content: Hashable, Codable {
+        case user(String, [Attachment])
+        /// Work that a lead bot handed over.
+        case assigned(by: Bot.ID, String)
         case bot(String)
         case step(Step)
+        case delegation(to: Bot.ID, String)
         case approval(Approval)
         case changes(ChangeSet)
     }
@@ -129,23 +281,25 @@ struct Message: Identifiable, Hashable {
     var content: Content
 }
 
-struct Step: Hashable {
-    enum State { case running, done, stopped }
+struct Step: Hashable, Codable {
+    enum State: String, Codable { case running, done, stopped }
 
     var title: String
+    /// What the tool printed. Shown when the step is opened.
+    var detail = ""
     var state: State = .running
 }
 
-struct Approval: Hashable {
-    enum State { case pending, allowed, denied }
+struct Approval: Hashable, Codable {
+    enum State: String, Codable { case pending, allowed, denied }
 
     var title: String
     var command: String
     var state: State = .pending
 }
 
-struct ChangeSet: Hashable {
-    enum State { case open, accepted, discarded }
+struct ChangeSet: Hashable, Codable {
+    enum State: String, Codable { case open, accepted, discarded }
 
     var title: String
     var branch: String
@@ -156,7 +310,7 @@ struct ChangeSet: Hashable {
     var deletions: Int { files.reduce(0) { $0 + $1.deletions } }
 }
 
-struct FileChange: Hashable, Identifiable {
+struct FileChange: Hashable, Identifiable, Codable {
     var path: String
     var lines: [DiffLine]
 
@@ -165,8 +319,8 @@ struct FileChange: Hashable, Identifiable {
     var deletions: Int { lines.count { $0.kind == .removed } }
 }
 
-struct DiffLine: Hashable, Identifiable {
-    enum Kind { case context, added, removed }
+struct DiffLine: Hashable, Identifiable, Codable {
+    enum Kind: String, Codable { case context, added, removed }
 
     var id = UUID()
     var kind: Kind

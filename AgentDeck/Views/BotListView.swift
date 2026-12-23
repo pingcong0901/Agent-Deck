@@ -2,32 +2,25 @@ import SwiftUI
 
 struct BotListView: View {
     @Environment(AppStore.self) private var store
+    @Environment(Router.self) private var router
     @State private var isAdding = false
     @State private var isShowingSettings = false
 
     var body: some View {
-        NavigationStack {
-            List(store.bots) { bot in
+        @Bindable var router = router
+
+        // One column on iPhone, list and conversation side by side on iPad.
+        NavigationSplitView {
+            List(store.bots, selection: $router.botID) { bot in
                 NavigationLink(value: bot.id) { BotRow(bot: bot) }
                     .listRowInsets(.init(top: 14, leading: 20, bottom: 14, trailing: 20))
                     .listSectionSeparator(.hidden, edges: .top)
                     .accessibilityIdentifier("bot-\(bot.name)")
             }
             .listStyle(.plain)
-            .overlay {
-                if store.bots.isEmpty {
-                    ContentUnavailableView {
-                        Label("No bots yet", systemImage: "square.stack")
-                    } description: {
-                        Text("Create a bot and give it something to do.")
-                    } actions: {
-                        Button("New Bot") { isAdding = true }.primaryCapsule()
-                    }
-                }
-            }
+            .overlay { if store.bots.isEmpty { emptyState } }
             .background(Color.canvas)
             .navigationTitle("Bots")
-            .navigationDestination(for: Bot.ID.self) { ChatView(botID: $0) }
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
                     Button("Settings", systemImage: "person") { isShowingSettings = true }
@@ -38,8 +31,26 @@ struct BotListView: View {
                         .accessibilityIdentifier("newBot")
                 }
             }
-            .sheet(isPresented: $isAdding) { BotEditorView(bot: nil) }
-            .sheet(isPresented: $isShowingSettings) { SettingsView() }
+        } detail: {
+            NavigationStack {
+                if let id = router.botID {
+                    ChatView(botID: id).id(id)
+                } else {
+                    ContentUnavailableView("Choose a bot", systemImage: "square.stack")
+                }
+            }
+        }
+        .sheet(isPresented: $isAdding) { BotEditorView(bot: nil) }
+        .sheet(isPresented: $isShowingSettings) { SettingsView() }
+    }
+
+    private var emptyState: some View {
+        ContentUnavailableView {
+            Label("No bots yet", systemImage: "square.stack")
+        } description: {
+            Text("Create a bot and give it something to do.")
+        } actions: {
+            Button("New Bot") { isAdding = true }.primaryCapsule()
         }
     }
 }
@@ -49,12 +60,14 @@ struct BotRow: View {
     let bot: Bot
 
     var body: some View {
+        let status = store.status(of: bot)
+
         HStack(spacing: 14) {
-            BotAvatar(symbol: bot.symbol)
+            LiveAvatar(bot: bot, status: status)
             VStack(alignment: .leading, spacing: 3) {
                 Text(bot.name).font(.headline)
                 Text(bot.role).font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
-                StatusLabel(store.status(of: bot)).padding(.top, 2)
+                StatusLabel(status).padding(.top, 2)
             }
         }
     }

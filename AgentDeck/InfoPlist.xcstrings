@@ -1,6 +1,29 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "NSCameraUsageDescription": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Agent Deck uses the camera to scan the pairing code on your computer."
+          }
+        },
+        "ms": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Agent Deck menggunakan kamera untuk mengimbas kod pasangan pada komputer anda."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Agent Deck 使用相机扫描你电脑上的配对码。"
+          }
+        }
+      }
+    },
     "NSFaceIDUsageDescription": {
       "extractionState": "manual",
       "localizations": {
@@ -10,16 +33,16 @@
             "value": "Agent Deck uses Face ID to confirm that you approve an action."
           }
         },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Agent Deck 使用面容 ID 确认是你本人批准操作。"
-          }
-        },
         "ms": {
           "stringUnit": {
             "state": "translated",
             "value": "Agent Deck menggunakan Face ID untuk mengesahkan anda meluluskan tindakan."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Agent Deck 使用面容 ID 确认是你本人批准操作。"
           }
         }
       }

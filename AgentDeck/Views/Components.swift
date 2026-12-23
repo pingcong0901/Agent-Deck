@@ -21,6 +21,28 @@ struct BotAvatar: View {
     }
 }
 
+/// A bot's avatar that breathes while the bot works.
+struct LiveAvatar: View {
+    let bot: Bot
+    let status: BotStatus
+    var size: CGFloat = 48
+
+    var body: some View {
+        BotAvatar(symbol: bot.symbol, size: size)
+            .symbolEffect(.breathe, isActive: status == .running)
+            .overlay(alignment: .topTrailing) {
+                if bot.isLead {
+                    Image(systemName: "crown.fill")
+                        .font(.system(size: size * 0.2))
+                        .foregroundStyle(Color.canvas)
+                        .padding(size * 0.08)
+                        .background(Color.primary, in: .circle)
+                        .accessibilityLabel("Lead")
+                }
+            }
+    }
+}
+
 struct StatusLabel: View {
     let title: LocalizedStringResource
     let color: Color
@@ -71,6 +93,18 @@ extension View {
 
     func secondaryCapsule() -> some View {
         buttonStyle(.bordered).buttonBorderShape(.capsule).tint(.primary)
+    }
+
+    /// Keeps text at a comfortable width on iPad.
+    func readableWidth() -> some View {
+        frame(maxWidth: 720).frame(maxWidth: .infinity)
+    }
+
+    /// Asks before unsaved changes are thrown away.
+    func confirmDiscard(isPresented: Binding<Bool>, discard: @escaping () -> Void) -> some View {
+        confirmationDialog("Discard your changes?", isPresented: isPresented, titleVisibility: .visible) {
+            Button("Discard Changes", role: .destructive, action: discard)
+        }
     }
 
     /// Native grouped list on a pure white or black background.
