@@ -48,6 +48,7 @@ struct TasksView: View {
                 .padding(.vertical, 8)
             }
             .navigationTitle("Tasks")
+            .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 if section == .routines {
                     Button("New Routine", systemImage: "plus") { isAddingRoutine = true }
@@ -55,8 +56,8 @@ struct TasksView: View {
                         .accessibilityIdentifier("newRoutine")
                 }
             }
-            .sheet(isPresented: $isAddingRoutine) { RoutineEditorView(routine: nil) }
-            .sheet(item: $editing) { RoutineEditorView(routine: $0) }
+            .navigationDestination(isPresented: $isAddingRoutine) { RoutineEditorView(routine: nil) }
+            .navigationDestination(item: $editing) { RoutineEditorView(routine: $0) }
         }
     }
 
@@ -138,46 +139,40 @@ private struct RoutineEditorView: View {
     }
 
     var body: some View {
-        NavigationStack {
-            Form {
-                Section {
-                    TextField("What should it do?", text: $routine.title, axis: .vertical).accessibilityIdentifier("routineTitle")
-                    Picker("Bot", selection: $routine.botID) {
-                        if store.bot(routine.botID) == nil { Text("Choose").tag(routine.botID) }
-                        ForEach(store.bots) { Text($0.name).tag($0.id) }
-                    }
-                }
-                .listRowBackground(Color.card)
-                Section {
-                    Picker("Repeat", selection: $routine.repeats) {
-                        ForEach(Routine.Repeat.allCases) { Text($0.title).tag($0) }
-                    }
-                    DatePicker("Time", selection: $routine.time, displayedComponents: .hourAndMinute)
-                }
-                .listRowBackground(Color.card)
-                if !isNew { runs.listRowBackground(Color.card) }
-            }
-            .canvasList()
-            .navigationTitle(isNew ? Text("New Routine") : Text("Edit Routine"))
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button(role: .cancel) { dismiss() }
-                }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button(role: .confirm) {
-                        store.save(routine)
-                        dismiss()
-                    }
-                    .disabled(!isValid)
-                    .accessibilityIdentifier("saveRoutine")
+        Form {
+            Section {
+                TextField("What should it do?", text: $routine.title, axis: .vertical).accessibilityIdentifier("routineTitle")
+                Picker("Bot", selection: $routine.botID) {
+                    if store.bot(routine.botID) == nil { Text("Choose").tag(routine.botID) }
+                    ForEach(store.bots) { Text($0.name).tag($0.id) }
                 }
             }
-            .onAppear {
-                if isNew, store.bot(routine.botID) == nil, let first = store.bots.first { routine.botID = first.id }
+            .listRowBackground(Color.card)
+            Section {
+                Picker("Repeat", selection: $routine.repeats) {
+                    ForEach(Routine.Repeat.allCases) { Text($0.title).tag($0) }
+                }
+                DatePicker("Time", selection: $routine.time, displayedComponents: .hourAndMinute)
+            }
+            .listRowBackground(Color.card)
+            if !isNew { runs.listRowBackground(Color.card) }
+        }
+        .canvasList()
+        .navigationTitle(isNew ? Text("New Routine") : Text("Edit Routine"))
+        .focusedPage()
+        .toolbar {
+            ToolbarItem(placement: .confirmationAction) {
+                Button(role: .confirm) {
+                    store.save(routine)
+                    dismiss()
+                }
+                .disabled(!isValid)
+                .accessibilityIdentifier("saveRoutine")
             }
         }
-        .presentationDetents([.medium, .large])
+        .onAppear {
+            if isNew, store.bot(routine.botID) == nil, let first = store.bots.first { routine.botID = first.id }
+        }
     }
 
     private var runs: some View {

@@ -8,16 +8,24 @@ final class Router {
     static let shared = Router()
 
     enum Section: Hashable { case bots, tasks, projects, connections, search }
+    enum Page: Hashable { case bot(Bot.ID), newBot, settings }
 
     var section = Section.bots
-    var botID: Bot.ID?
-    /// What an iPhone shows: the list or the conversation. iPad shows both.
+    private(set) var page: Page?
+    /// What an iPhone shows: the list or the page. iPad shows both.
     var column = NavigationSplitViewColumn.sidebar
 
-    func open(bot id: Bot.ID) {
+    func open(_ page: Page) {
         section = .bots
-        botID = id
+        self.page = page
         column = .detail
+    }
+
+    func open(bot id: Bot.ID) { open(.bot(id)) }
+
+    func close() {
+        page = nil
+        column = .sidebar
     }
 
     func open(_ url: URL) {

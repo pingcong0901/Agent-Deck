@@ -26,12 +26,13 @@ struct ProjectsView: View {
             }
             .background(Color.canvas)
             .navigationTitle("Projects")
+            .navigationBarTitleDisplayMode(.inline)
             .projectDestinations()
             .toolbar {
                 Button("New Project", systemImage: "plus") { isAdding = true }
                     .accessibilityIdentifier("newProject")
             }
-            .sheet(isPresented: $isAdding) { ProjectEditorView(project: nil) }
+            .navigationDestination(isPresented: $isAdding) { ProjectEditorView(project: nil) }
         }
     }
 }
@@ -90,6 +91,9 @@ private struct ProjectDetailView: View {
     var body: some View {
         if let project = store.project(projectID) {
             list(project)
+        } else {
+            // It was just deleted.
+            Color.canvas.onAppear { dismiss() }
         }
     }
 
@@ -147,11 +151,12 @@ private struct ProjectDetailView: View {
         }
         .canvasList()
         .navigationTitle(project.name)
+        .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             Button("Edit Project", systemImage: "slider.horizontal.3") { isEditing = true }
         }
-        .sheet(isPresented: $isEditing) {
-            ProjectEditorView(project: project, onDelete: { dismiss() })
+        .navigationDestination(isPresented: $isEditing) {
+            ProjectEditorView(project: project)
         }
     }
 }
@@ -192,8 +197,8 @@ private struct FileNodeView: View {
             }
         }
         .navigationTitle(Text(verbatim: path.last ?? ""))
-        .navigationBarTitleDisplayMode(.inline)
-        .sheet(item: $question) { AskAboutFileView(projectID: projectID, question: $0) }
+        .focusedPage()
+        .navigationDestination(item: $question) { AskAboutFileView(projectID: projectID, question: $0) }
     }
 
     private func source(_ text: String) -> some View {
@@ -229,7 +234,7 @@ private struct FileNodeView: View {
     }
 }
 
-private struct FileQuestion: Identifiable {
+private struct FileQuestion: Identifiable, Hashable {
     let path: String
     let line: Int?
 
@@ -249,35 +254,31 @@ private struct AskAboutFileView: View {
     private var ready: [Bot] { store.bots(in: projectID).filter { store.status(of: $0) == .idle } }
 
     var body: some View {
-        NavigationStack {
-            Form {
-                Section {
-                    if ready.isEmpty {
-                        Text("Every bot in this project is busy.").foregroundStyle(.secondary)
-                    } else {
-                        Picker("Bot", selection: $botID) {
-                            ForEach(ready) { Text($0.name).tag(Optional($0.id)) }
-                        }
+        Form {
+            Section {
+                if ready.isEmpty {
+                    Text("Every bot in this project is busy.").foregroundStyle(.secondary)
+                } else {
+                    Picker("Bot", selection: $botID) {
+                        ForEach(ready) { Text($0.name).tag(Optional($0.id)) }
                     }
-                    TextField("What should change?", text: $text, axis: .vertical).lineLimit(3...8)
-                } header: {
-                    Text(verbatim: question.place).textCase(nil)
                 }
-                .listRowBackground(Color.card)
+                TextField("What should change?", text: $text, axis: .vertical).lineLimit(3...8)
+            } header: {
+                Text(verbatim: question.place).textCase(nil)
             }
-            .canvasList()
-            .navigationTitle("Ask a Bot")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button(role: .cancel) { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Send", systemImage: "arrow.up", role: .confirm, action: send)
-                        .disabled(botID == nil || text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                }
-            }
-            .onAppear { botID = ready.first?.id }
+            .listRowBackground(Color.card)
         }
-        .presentationDetents([.medium, .large])
+        .canvasList()
+        .navigationTitle("Ask a Bot")
+        .focusedPage()
+        .toolbar {
+            ToolbarItem(placement: .confirmationAction) {
+                Button("Send", systemImage: "arrow.up", role: .confirm, action: send)
+                    .disabled(botID == nil || text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            }
+        }
+        .onAppear { botID = ready.first?.id }
     }
 
     private func send() {
@@ -296,7 +297,7 @@ private struct PreviewView: View {
     var body: some View {
         WebView(page)
             .navigationTitle("Preview")
-            .navigationBarTitleDisplayMode(.inline)
+            .focusedPage()
             .toolbar { Button("Reload", systemImage: "arrow.clockwise", action: load) }
             .onAppear(perform: load)
     }
@@ -350,7 +351,7 @@ private struct PullRequestView: View {
             }
             .background(Color.canvas)
             .navigationTitle(Text(verbatim: "#\(request.number)"))
-            .navigationBarTitleDisplayMode(.inline)
+            .focusedPage()
             .safeAreaInset(edge: .bottom) {
                 if request.state == .open { actions(request).readableWidth() }
             }
@@ -384,14 +385,12 @@ struct ProjectEditorView: View {
 
     private let isNew: Bool
     private let onSave: (Project) -> Void
-    private let onDelete: () -> Void
     @State private var project: Project
     @State private var isConfirmingDelete = false
 
-    init(project: Project?, onDelete: @escaping () -> Void = {}, onSave: @escaping (Project) -> Void = { _ in }) {
+    init(project: Project?, onSave: @escaping (Project) -> Void = { _ in }) {
         isNew = project == nil
         self.onSave = onSave
-        self.onDelete = onDelete
         _project = State(initialValue: project ?? Project(name: "", deviceID: UUID(), folder: ""))
     }
 
@@ -400,49 +399,46 @@ struct ProjectEditorView: View {
     }
 
     var body: some View {
-        NavigationStack {
-            Form {
-                Section {
-                    TextField("Name", text: $project.name).accessibilityIdentifier("projectName")
-                    Picker("Device", selection: $project.deviceID) {
-                        if store.device(project.deviceID) == nil { Text("Choose").tag(project.deviceID) }
-                        ForEach(store.devices) { Text($0.name).tag($0.id) }
-                    }
-                    plainField("Working folder", text: $project.folder).accessibilityIdentifier("projectFolder")
-                } footer: {
-                    Text("For example ~/Projects/my-app")
+        Form {
+            Section {
+                TextField("Name", text: $project.name).accessibilityIdentifier("projectName")
+                Picker("Device", selection: $project.deviceID) {
+                    if store.device(project.deviceID) == nil { Text("Choose").tag(project.deviceID) }
+                    ForEach(store.devices) { Text($0.name).tag($0.id) }
                 }
-                .listRowBackground(Color.card)
-
-                Section {
-                    plainField("owner/name", text: $project.repository)
-                    if !project.repository.isEmpty { plainField("Branch", text: $project.branch) }
-                } header: {
-                    Text("GitHub repository (optional)")
-                }
-                .listRowBackground(Color.card)
-
-                if !isNew { deleteSection.listRowBackground(Color.card) }
+                plainField("Working folder", text: $project.folder).accessibilityIdentifier("projectFolder")
+            } footer: {
+                Text("For example ~/Projects/my-app")
             }
-            .canvasList()
-            .navigationTitle(isNew ? Text("New Project") : Text("Edit Project"))
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button(role: .cancel) { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button(role: .confirm) {
-                        store.save(project)
-                        onSave(project)
-                        dismiss()
-                    }
-                    .disabled(!isValid)
-                    .accessibilityIdentifier("saveProject")
-                }
+            .listRowBackground(Color.card)
+
+            Section {
+                plainField("owner/name", text: $project.repository)
+                if !project.repository.isEmpty { plainField("Branch", text: $project.branch) }
+            } header: {
+                Text("GitHub repository (optional)")
             }
-            .onAppear {
-                if isNew, store.device(project.deviceID) == nil, let first = store.devices.first(where: \.isOnline) ?? store.devices.first {
-                    project.deviceID = first.id
+            .listRowBackground(Color.card)
+
+            if !isNew { deleteSection.listRowBackground(Color.card) }
+        }
+        .canvasList()
+        .navigationTitle(isNew ? Text("New Project") : Text("Edit Project"))
+        .focusedPage()
+        .toolbar {
+            ToolbarItem(placement: .confirmationAction) {
+                Button(role: .confirm) {
+                    store.save(project)
+                    onSave(project)
+                    dismiss()
                 }
+                .disabled(!isValid)
+                .accessibilityIdentifier("saveProject")
+            }
+        }
+        .onAppear {
+            if isNew, store.device(project.deviceID) == nil, let first = store.devices.first(where: \.isOnline) ?? store.devices.first {
+                project.deviceID = first.id
             }
         }
     }
@@ -457,8 +453,6 @@ struct ProjectEditorView: View {
                 .confirmationDialog("Remove this project from Agent Deck?", isPresented: $isConfirmingDelete, titleVisibility: .visible) {
                     Button("Delete Project", role: .destructive) {
                         store.deleteProject(project.id)
-                        dismiss()
-                        onDelete()
                     }
                 }
         } footer: {

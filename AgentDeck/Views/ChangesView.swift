@@ -21,31 +21,24 @@ struct ChangesView: View {
     }
 
     var body: some View {
-        NavigationStack {
-            ScrollView {
-                if let changes {
-                    DiffListView(changes: changes, comments: comments) { line in
-                        commentDraft = comments[line.id] ?? ""
-                        commenting = line
-                    }
+        ScrollView {
+            if let changes {
+                DiffListView(changes: changes, comments: comments) { line in
+                    commentDraft = comments[line.id] ?? ""
+                    commenting = line
                 }
             }
-            .background(Color.canvas)
-            .navigationTitle(changes?.title ?? "")
-            .navigationSubtitle("Tap a line to comment")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button(role: .close) { dismiss() }
-                }
-            }
-            .alert("Comment", isPresented: .init(get: { commenting != nil }, set: { if !$0 { commenting = nil } }), presenting: commenting) { line in
-                TextField("What should change?", text: $commentDraft)
-                Button("Cancel", role: .cancel) {}
-                Button("Save") { save(commentDraft, on: line) }
-            }
-            .safeAreaInset(edge: .bottom) { actions.readableWidth() }
         }
+        .background(Color.canvas)
+        .navigationTitle(changes?.title ?? "")
+        .navigationSubtitle("Tap a line to comment")
+        .focusedPage()
+        .alert("Comment", isPresented: .init(get: { commenting != nil }, set: { if !$0 { commenting = nil } }), presenting: commenting) { line in
+            TextField("What should change?", text: $commentDraft)
+            Button("Cancel", role: .cancel) {}
+            Button("Save") { save(commentDraft, on: line) }
+        }
+        .safeAreaInset(edge: .bottom) { actions.readableWidth() }
     }
 
     private var actions: some View {

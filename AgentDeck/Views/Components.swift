@@ -95,6 +95,9 @@ extension View {
         buttonStyle(.bordered).buttonBorderShape(.capsule).tint(.primary)
     }
 
+    /// A full page below a tab: centered title, and no tab bar on iPhone.
+    func focusedPage() -> some View { modifier(FocusedPage()) }
+
     /// Keeps text at a comfortable width on iPad.
     func readableWidth() -> some View {
         frame(maxWidth: 720).frame(maxWidth: .infinity)
@@ -110,5 +113,16 @@ extension View {
     /// Native grouped list on a pure white or black background.
     func canvasList() -> some View {
         scrollContentBackground(.hidden).background(Color.canvas)
+    }
+}
+
+private struct FocusedPage: ViewModifier {
+    @Environment(\.horizontalSizeClass) private var sizeClass
+
+    func body(content: Content) -> some View {
+        content
+            .navigationBarTitleDisplayMode(.inline)
+            // The iPad tab bar sits at the top and has to stay reachable.
+            .toolbarVisibility(sizeClass == .compact ? .hidden : .automatic, for: .tabBar)
     }
 }

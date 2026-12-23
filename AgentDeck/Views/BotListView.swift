@@ -4,8 +4,6 @@ struct BotListView: View {
     @Environment(AppStore.self) private var store
     @Environment(Router.self) private var router
     @Environment(\.horizontalSizeClass) private var sizeClass
-    @State private var isAdding = false
-    @State private var isShowingSettings = false
 
     var body: some View {
         @Bindable var router = router
@@ -13,7 +11,7 @@ struct BotListView: View {
         // One column on iPhone, list and conversation side by side on iPad.
         NavigationSplitView(preferredCompactColumn: $router.column) {
             List(store.bots) { bot in
-                let isSelected = sizeClass == .regular && router.botID == bot.id
+                let isSelected = sizeClass == .regular && router.page == .bot(bot.id)
                 Button { router.open(bot: bot.id) } label: {
                     BotRow(bot: bot).frame(maxWidth: .infinity, alignment: .leading).contentShape(.rect)
                 }
@@ -27,27 +25,27 @@ struct BotListView: View {
             .overlay { if store.bots.isEmpty { emptyState } }
             .background(Color.canvas)
             .navigationTitle("Bots")
+            .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
-                    Button("Settings", systemImage: "person") { isShowingSettings = true }
+                    Button("Settings", systemImage: "person") { router.open(.settings) }
                         .accessibilityIdentifier("settings")
                 }
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button("New Bot", systemImage: "plus") { isAdding = true }
+                    Button("New Bot", systemImage: "plus") { router.open(.newBot) }
                         .accessibilityIdentifier("newBot")
                 }
             }
         } detail: {
             NavigationStack {
-                if let id = router.botID {
-                    ChatView(botID: id).id(id)
-                } else {
-                    ContentUnavailableView("Choose a bot", systemImage: "square.stack")
+                switch router.page {
+                case .bot(let id): ChatView(botID: id).id(id)
+                case .newBot: BotEditorView(bot: nil)
+                case .settings: SettingsView()
+                case nil: ContentUnavailableView("Choose a bot", systemImage: "square.stack")
                 }
             }
         }
-        .sheet(isPresented: $isAdding) { BotEditorView(bot: nil) }
-        .sheet(isPresented: $isShowingSettings) { SettingsView() }
     }
 
     private var emptyState: some View {
@@ -56,7 +54,7 @@ struct BotListView: View {
         } description: {
             Text("Create a bot and give it something to do.")
         } actions: {
-            Button("New Bot") { isAdding = true }.primaryCapsule()
+            Button("New Bot") { router.open(.newBot) }.primaryCapsule()
         }
     }
 }

@@ -25,10 +25,11 @@ struct ConnectionsView: View {
             .background(Color.canvas)
             .safeAreaInset(edge: .top) { sectionPicker }
             .navigationTitle("Connections")
+            .navigationBarTitleDisplayMode(.inline)
             .toolbar { addButton }
-            .sheet(isPresented: $isPairing) { PairDeviceView() }
-            .sheet(isPresented: $isAddingServer) { ServerEditorView() }
-            .sheet(item: $opened) { ToolView(toolID: $0.id) }
+            .navigationDestination(isPresented: $isPairing) { PairDeviceView() }
+            .navigationDestination(isPresented: $isAddingServer) { ServerEditorView() }
+            .navigationDestination(item: $opened) { ToolView(toolID: $0.id) }
             .alert("Disconnect this device?", isPresented: .init(get: { disconnecting != nil }, set: { if !$0 { disconnecting = nil } }), presenting: disconnecting) { device in
                 Button("Disconnect", role: .destructive) { store.disconnect(device.id) }
                 Button("Cancel", role: .cancel) {}
@@ -120,24 +121,18 @@ private struct ToolView: View {
     let toolID: ToolLink.ID
 
     var body: some View {
-        NavigationStack {
-            if let index = store.tools.firstIndex(where: { $0.id == toolID }) {
-                details(store.tools[index], index: index)
-            }
+        if let index = store.tools.firstIndex(where: { $0.id == toolID }) {
+            details(store.tools[index], index: index)
         }
-        .presentationDetents([.medium, .large])
     }
 
     private func details(_ tool: ToolLink, index: Int) -> some View {
         VStack(spacing: 24) {
             BotAvatar(symbol: tool.symbol, size: 84)
-            VStack(spacing: 8) {
-                Text(tool.name).font(.title2.bold())
-                Text("You choose which bots may use it. Important actions still need your approval.")
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                    .multilineTextAlignment(.center)
-            }
+            Text("You choose which bots may use it. Important actions still need your approval.")
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
             Spacer(minLength: 0)
             Button {
                 store.tools[index].isConnected.toggle()
@@ -158,11 +153,11 @@ private struct ToolView: View {
             }
         }
         .padding(28)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .readableWidth()
+        .frame(maxHeight: .infinity)
         .background(Color.canvas)
-        .toolbar {
-            ToolbarItem(placement: .cancellationAction) { Button(role: .close) { dismiss() } }
-        }
+        .navigationTitle(tool.name)
+        .focusedPage()
     }
 }
 
@@ -178,35 +173,31 @@ private struct ServerEditorView: View {
     }
 
     var body: some View {
-        NavigationStack {
-            Form {
-                Section {
-                    TextField("Name", text: $name)
-                    TextField(text: $address) { Text(verbatim: "https://") }
-                        .keyboardType(.URL)
-                        .textInputAutocapitalization(.never)
-                        .autocorrectionDisabled()
-                } footer: {
-                    Text("Only add servers you trust. The address must start with https.")
-                }
-                .listRowBackground(Color.card)
+        Form {
+            Section {
+                TextField("Name", text: $name)
+                TextField(text: $address) { Text(verbatim: "https://") }
+                    .keyboardType(.URL)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+            } footer: {
+                Text("Only add servers you trust. The address must start with https.")
             }
-            .canvasList()
-            .navigationTitle("Add MCP Server")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button(role: .cancel) { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button(role: .confirm) {
-                        store.tools.append(ToolLink(name: name, symbol: "server.rack", isConnected: true, address: address.trimmingCharacters(in: .whitespaces)))
-                        store.save()
-                        dismiss()
-                    }
-                    .disabled(!isValid)
+            .listRowBackground(Color.card)
+        }
+        .canvasList()
+        .navigationTitle("Add MCP Server")
+        .focusedPage()
+        .toolbar {
+            ToolbarItem(placement: .confirmationAction) {
+                Button(role: .confirm) {
+                    store.tools.append(ToolLink(name: name, symbol: "server.rack", isConnected: true, address: address.trimmingCharacters(in: .whitespaces)))
+                    store.save()
+                    dismiss()
                 }
+                .disabled(!isValid)
             }
         }
-        .presentationDetents([.medium, .large])
     }
 }
 
@@ -252,55 +243,50 @@ private struct PairDeviceView: View {
     private let length = 6
 
     var body: some View {
-        NavigationStack {
-            VStack(spacing: 28) {
-                BotAvatar(symbol: "laptopcomputer.and.iphone", size: 84)
-                VStack(spacing: 8) {
-                    Text("Enter the pairing code").font(.title2.bold())
-                    Text("Open Agent Deck Connector on your computer and type the 6-digit code it shows.")
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                }
+        VStack(spacing: 28) {
+            BotAvatar(symbol: "laptopcomputer.and.iphone", size: 84)
+            VStack(spacing: 8) {
+                Text("Enter the pairing code").font(.title2.bold())
+                Text("Open Agent Deck Connector on your computer and type the 6-digit code it shows.")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+            }
+            .multilineTextAlignment(.center)
+
+            TextField(text: $code) { Text(verbatim: "000000") }
+                .font(.system(size: 34, weight: .semibold, design: .rounded).monospacedDigit())
                 .multilineTextAlignment(.center)
+                .keyboardType(.numberPad)
+                .textContentType(.oneTimeCode)
+                .focused($isFocused)
+                .padding(.vertical, 14)
+                .background(Color.card, in: .capsule)
+                .accessibilityLabel("Pairing code")
+                .accessibilityIdentifier("pairingCode")
+                .onChange(of: code) { code = String(code.filter(\.isNumber).prefix(length)) }
 
-                TextField(text: $code) { Text(verbatim: "000000") }
-                    .font(.system(size: 34, weight: .semibold, design: .rounded).monospacedDigit())
-                    .multilineTextAlignment(.center)
-                    .keyboardType(.numberPad)
-                    .textContentType(.oneTimeCode)
-                    .focused($isFocused)
-                    .padding(.vertical, 14)
-                    .background(Color.card, in: .capsule)
-                    .accessibilityLabel("Pairing code")
-                    .accessibilityIdentifier("pairingCode")
-                    .onChange(of: code) { code = String(code.filter(\.isNumber).prefix(length)) }
-
-                Button(action: connect) {
-                    Text("Connect").fontWeight(.semibold).frame(maxWidth: .infinity)
-                }
-                .controlSize(.extraLarge)
-                .primaryCapsule()
-                .disabled(code.count != length)
-                .accessibilityIdentifier("connect")
-                if DataScannerViewController.isSupported {
-                    Button("Scan QR Code", systemImage: "qrcode.viewfinder") { isScanning = true }
-                        .controlSize(.large)
-                        .secondaryCapsule()
-                }
-                Spacer(minLength: 0)
+            Button(action: connect) {
+                Text("Connect").fontWeight(.semibold).frame(maxWidth: .infinity)
             }
-            .padding(.horizontal, 28)
-            .padding(.top, 12)
-            .frame(maxWidth: .infinity)
-            .background(Color.canvas)
-            .fullScreenCover(isPresented: $isScanning) { scanner }
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button(role: .close) { dismiss() }
-                }
+            .controlSize(.extraLarge)
+            .primaryCapsule()
+            .disabled(code.count != length)
+            .accessibilityIdentifier("connect")
+            if DataScannerViewController.isSupported {
+                Button("Scan QR Code", systemImage: "qrcode.viewfinder") { isScanning = true }
+                    .controlSize(.large)
+                    .secondaryCapsule()
             }
-            .onAppear { isFocused = true }
+            Spacer(minLength: 0)
         }
+        .padding(.horizontal, 28)
+        .padding(.top, 12)
+        .frame(maxWidth: .infinity)
+        .background(Color.canvas)
+        .navigationTitle("Connect Device")
+        .focusedPage()
+        .fullScreenCover(isPresented: $isScanning) { scanner }
+        .onAppear { isFocused = true }
     }
 
     // Any code works until the backend exists.

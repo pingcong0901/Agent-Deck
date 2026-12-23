@@ -54,6 +54,12 @@ final class AgentDeckUITests: XCTestCase {
     }
 
     @MainActor
+    private func goBack(in app: XCUIApplication) {
+        let back = app.buttons["BackButton"].firstMatch
+        tap(back.waitForExistence(timeout: 3) ? back : app.navigationBars.buttons.element(boundBy: 0))
+    }
+
+    @MainActor
     private func openBot(_ name: String, in app: XCUIApplication) {
         tap(find("bot-\(name)", in: app))
         XCTAssertTrue(find("botMenu", in: app).waitForExistence(timeout: 10))
@@ -127,7 +133,7 @@ final class AgentDeckUITests: XCTestCase {
         tap(editor)
         capture("flow-editing")
         editor.typeText("Zebra rule ")
-        tap(app.navigationBars.buttons.element(boundBy: 0))
+        goBack(in: app)
         XCTAssertTrue(find("file-SOUL.md", in: app).waitForExistence(timeout: 5))
         XCUIDevice.shared.press(.home)
         Thread.sleep(forTimeInterval: 1)
@@ -166,7 +172,7 @@ final class AgentDeckUITests: XCTestCase {
         tap(find("review", in: app))
         tap(find("createPR", in: app))
         XCTAssertTrue(app.staticTexts["Pull request created"].waitForExistence(timeout: 5))
-        if UIDevice.current.userInterfaceIdiom == .phone { app.navigationBars.buttons.element(boundBy: 0).tap() }
+        if UIDevice.current.userInterfaceIdiom == .phone { goBack(in: app) }
         openTab(2, in: app)
         tap(find("project-Shop", in: app))
         tap(find("pr-42", in: app))
@@ -229,7 +235,6 @@ final class AgentDeckUITests: XCTestCase {
             field.typeText(text)
         }
         tap(save)
-        openBot("Zed", in: app)
         XCTAssertTrue(find("messageField", in: app).waitForExistence(timeout: 5))
         capture("flow-empty-chat")
     }
@@ -259,7 +264,7 @@ final class AgentDeckUITests: XCTestCase {
         tap(find("openPreview", in: app))
         XCTAssertTrue(app.webViews.staticTexts["Checkout"].waitForExistence(timeout: 20))
         capture("flow-preview")
-        tap(app.navigationBars.buttons.element(boundBy: 0))
+        goBack(in: app)
         app.swipeUp()
         tap(find("node-package.json", in: app))
         XCTAssertTrue(find("askAboutFile", in: app).waitForExistence(timeout: 5))

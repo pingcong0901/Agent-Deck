@@ -34,7 +34,7 @@ struct BotFilesView: View {
         }
         .canvasList()
         .navigationTitle("Files")
-        .navigationBarTitleDisplayMode(.inline)
+        .focusedPage()
         .toolbar {
             Menu("Add File", systemImage: "plus") {
                 Button("New File", systemImage: "doc.badge.plus") {
@@ -138,7 +138,7 @@ struct FileEditorView: View {
         }
         .navigationTitle(Text(verbatim: file.name))
         .navigationSubtitle(Text(BotFile.purpose(of: file.name)))
-        .navigationBarTitleDisplayMode(.inline)
+        .focusedPage()
         .toolbar {
             Menu("More", systemImage: "ellipsis") {
                 if file.name == BotFile.soul {

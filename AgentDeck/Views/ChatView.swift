@@ -2,26 +2,16 @@ import PhotosUI
 import SwiftUI
 
 struct ChatView: View {
-    private enum Sheet: Identifiable {
+    private enum Page: Hashable {
         case settings, files, history, changes(Message.ID)
-
-        var id: String {
-            switch self {
-            case .settings: "settings"
-            case .files: "files"
-            case .history: "history"
-            case .changes(let id): id.uuidString
-            }
-        }
     }
 
     @Environment(AppStore.self) private var store
-    @Environment(\.horizontalSizeClass) private var sizeClass
     let botID: Bot.ID
 
     @State private var draft = ""
     @State private var attachments: [Attachment] = []
-    @State private var sheet: Sheet?
+    @State private var page: Page?
 
     var body: some View {
         if let bot = store.bot(botID) {
@@ -38,11 +28,9 @@ struct ChatView: View {
             .safeAreaInset(edge: .bottom) { bottomBar(bot, status: status).readableWidth() }
             .navigationTitle(bot.name)
             .navigationSubtitle(Text(status.title))
-            .navigationBarTitleDisplayMode(.inline)
-            // The iPad tab bar sits at the top and has to stay reachable.
-            .toolbarVisibility(sizeClass == .compact ? .hidden : .automatic, for: .tabBar)
+            .focusedPage()
             .toolbar { menu }
-            .sheet(item: $sheet) { content(of: $0, bot: bot) }
+            .navigationDestination(item: $page) { content(of: $0, bot: bot) }
             .sensoryFeedback(trigger: status) { (old: BotStatus, new: BotStatus) -> SensoryFeedback? in
                 if new == .waiting { return .warning }
                 return old == .running && new == .idle ? .success : nil
@@ -53,19 +41,19 @@ struct ChatView: View {
         Menu("More", systemImage: "ellipsis") {
             Button("New Conversation", systemImage: "square.and.pencil") { store.startNewConversation(with: botID) }
                 .disabled(store.messages(for: botID).isEmpty)
-            Button("History", systemImage: "clock.arrow.circlepath") { sheet = .history }
+            Button("History", systemImage: "clock.arrow.circlepath") { page = .history }
             Divider()
-            Button("Files", systemImage: "doc.text") { sheet = .files }
-            Button("Bot Settings", systemImage: "slider.horizontal.3") { sheet = .settings }
+            Button("Files", systemImage: "doc.text") { page = .files }
+            Button("Bot Settings", systemImage: "slider.horizontal.3") { page = .settings }
         }
         .accessibilityIdentifier("botMenu")
     }
 
     @ViewBuilder
-    private func content(of sheet: Sheet, bot: Bot) -> some View {
-        switch sheet {
+    private func content(of page: Page, bot: Bot) -> some View {
+        switch page {
         case .settings: BotEditorView(bot: bot)
-        case .files: BotFilesSheet(botID: botID)
+        case .files: BotFilesView(bot: Binding(get: { store.bot(botID) ?? bot }, set: { store.update($0) }))
         case .history: HistoryView(botID: botID)
         case .changes(let id): ChangesView(messageID: id, botID: botID)
         }
@@ -77,7 +65,7 @@ struct ChatView: View {
         return ScrollView {
             LazyVStack(alignment: .leading, spacing: 18) {
                 ForEach(messages) { message in
-                    MessageRow(message: message, botID: botID, onReview: { sheet = .changes(message.id) }, onEdit: { draft = $0 })
+                    MessageRow(message: message, botID: botID, onReview: { page = .changes(message.id) }, onEdit: { draft = $0 })
                 }
             }
             .padding(20)
@@ -132,23 +120,6 @@ struct ChatView: View {
     }
 }
 
-private struct BotFilesSheet: View {
-    @Environment(AppStore.self) private var store
-    @Environment(\.dismiss) private var dismiss
-    let botID: Bot.ID
-
-    var body: some View {
-        NavigationStack {
-            if let bot = store.bot(botID) {
-                BotFilesView(bot: Binding(get: { store.bot(botID) ?? bot }, set: { store.update($0) }))
-                    .toolbar {
-                        ToolbarItem(placement: .cancellationAction) { Button(role: .close) { dismiss() } }
-                    }
-            }
-        }
-    }
-}
-
 private struct HistoryView: View {
     @Environment(AppStore.self) private var store
     @Environment(\.dismiss) private var dismiss
@@ -157,41 +128,35 @@ private struct HistoryView: View {
     var body: some View {
         let saved = store.history.filter { $0.botID == botID }
 
-        NavigationStack {
-            List {
-                ForEach(saved) { conversation in
-                    Button {
-                        store.reopen(conversation)
-                        dismiss()
-                    } label: {
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text(conversation.title).font(.body.weight(.medium)).lineLimit(2)
-                            Text(conversation.date, format: .dateTime.day().month().hour().minute())
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                        }
-                        .padding(.vertical, 6)
+        List {
+            ForEach(saved) { conversation in
+                Button {
+                    store.reopen(conversation)
+                    dismiss()
+                } label: {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(conversation.title).font(.body.weight(.medium)).lineLimit(2)
+                        Text(conversation.date, format: .dateTime.day().month().hour().minute())
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
                     }
-                    .listSectionSeparator(.hidden, edges: .top)
+                    .padding(.vertical, 6)
                 }
-                .onDelete { offsets in
-                    for index in offsets { store.deleteHistory(saved[index]) }
-                }
+                .listSectionSeparator(.hidden, edges: .top)
             }
-            .listStyle(.plain)
-            .background(Color.canvas)
-            .overlay {
-                if saved.isEmpty {
-                    ContentUnavailableView("No earlier conversations", systemImage: "clock.arrow.circlepath")
-                }
-            }
-            .navigationTitle("History")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button(role: .close) { dismiss() } }
+            .onDelete { offsets in
+                for index in offsets { store.deleteHistory(saved[index]) }
             }
         }
-        .presentationDetents([.medium, .large])
+        .listStyle(.plain)
+        .background(Color.canvas)
+        .overlay {
+            if saved.isEmpty {
+                ContentUnavailableView("No earlier conversations", systemImage: "clock.arrow.circlepath")
+            }
+        }
+        .navigationTitle("History")
+        .focusedPage()
     }
 }
 

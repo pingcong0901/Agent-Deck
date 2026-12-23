@@ -3,6 +3,7 @@ import SwiftUI
 /// Creates a bot, or edits an existing one.
 struct BotEditorView: View {
     @Environment(AppStore.self) private var store
+    @Environment(Router.self) private var router
     @Environment(\.dismiss) private var dismiss
 
     private let isNew: Bool
@@ -13,13 +14,13 @@ struct BotEditorView: View {
     @State private var isAddingProject = false
 
     private static let symbols = [
-        "sparkles", "hammer", "checkmark.seal", "text.magnifyingglass", "shippingbox", "person.2",
+        "command", "hammer", "checkmark.seal", "text.magnifyingglass", "shippingbox", "person.2",
         "paintbrush", "chart.bar", "envelope", "calendar", "globe",
     ]
 
     init(bot: Bot?) {
         isNew = bot == nil
-        let start = bot ?? Bot(name: "", role: "", symbol: "sparkles", cli: .claudeCode, projectID: UUID())
+        let start = bot ?? Bot(name: "", role: "", symbol: "command", cli: .claudeCode, projectID: UUID())
         original = start
         _bot = State(initialValue: start)
     }
@@ -42,43 +43,41 @@ struct BotEditorView: View {
     }
 
     var body: some View {
-        NavigationStack {
-            Form {
-                Section { symbolPicker }
-                    .listRowBackground(Color.clear)
-                    .listRowInsets(EdgeInsets())
-                identity.listRowBackground(Color.card)
-                files.listRowBackground(Color.card)
-                work.listRowBackground(Color.card)
-                behavior.listRowBackground(Color.card)
-                if !isNew { existing.listRowBackground(Color.card) }
-            }
-            .canvasList()
-            .navigationTitle(isNew ? Text("New Bot") : Text("Bot Settings"))
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button(role: .cancel) {
-                        if hasChanges { isConfirmingDiscard = true } else { dismiss() }
-                    }
-                    .confirmDiscard(isPresented: $isConfirmingDiscard) { dismiss() }
+        Form {
+            Section { symbolPicker }
+                .listRowBackground(Color.clear)
+                .listRowInsets(EdgeInsets())
+            identity.listRowBackground(Color.card)
+            files.listRowBackground(Color.card)
+            work.listRowBackground(Color.card)
+            behavior.listRowBackground(Color.card)
+            if !isNew { existing.listRowBackground(Color.card) }
+        }
+        .canvasList()
+        .navigationTitle(isNew ? Text("New Bot") : Text("Bot Settings"))
+        .focusedPage()
+        .navigationBarBackButtonHidden()
+        .toolbar {
+            ToolbarItem(placement: .cancellationAction) {
+                Button(role: .cancel) {
+                    if hasChanges { isConfirmingDiscard = true } else { cancel() }
                 }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button(role: .confirm) {
-                        store.save(bot)
-                        dismiss()
-                    }
-                    .disabled(!isValid)
-                    .accessibilityIdentifier("saveBot")
+                .confirmDiscard(isPresented: $isConfirmingDiscard, discard: cancel)
+            }
+            ToolbarItem(placement: .confirmationAction) {
+                Button(role: .confirm) {
+                    store.save(bot)
+                    if isNew { router.open(bot: bot.id) } else { dismiss() }
                 }
+                .disabled(!isValid)
+                .accessibilityIdentifier("saveBot")
             }
-            .interactiveDismissDisabled(hasChanges)
-            .onAppear(perform: chooseProject)
-            .onChange(of: bot.projectID, matchTool)
-            .onChange(of: bot.cli) { bot.model = "" }
-            .sheet(isPresented: $isAddingProject) {
-                ProjectEditorView(project: nil, onSave: { bot.projectID = $0.id })
-            }
+        }
+        .onAppear(perform: chooseProject)
+        .onChange(of: bot.projectID, matchTool)
+        .onChange(of: bot.cli) { bot.model = "" }
+        .navigationDestination(isPresented: $isAddingProject) {
+            ProjectEditorView(project: nil, onSave: { bot.projectID = $0.id })
         }
     }
 
@@ -166,8 +165,8 @@ struct BotEditorView: View {
                 .tint(.red)
                 .confirmationDialog("Delete this bot and its conversations?", isPresented: $isConfirmingDelete, titleVisibility: .visible) {
                     Button("Delete Bot", role: .destructive) {
+                        router.close()
                         store.deleteBot(bot.id)
-                        dismiss()
                     }
                 }
         }
@@ -192,6 +191,12 @@ struct BotEditorView: View {
         }
         .scrollClipDisabled()
         .accessibilityLabel("Icon")
+    }
+
+    // MARK: Leaving
+
+    private func cancel() {
+        if isNew { router.close() } else { dismiss() }
     }
 
     // MARK: Defaults
@@ -240,7 +245,7 @@ private struct ModelPicker: View {
         }
         .canvasList()
         .navigationTitle("Model")
-        .navigationBarTitleDisplayMode(.inline)
+        .focusedPage()
     }
 
     private func use() {
@@ -270,7 +275,7 @@ private struct BotToolsView: View {
         }
         .canvasList()
         .navigationTitle("Connected tools")
-        .navigationBarTitleDisplayMode(.inline)
+        .focusedPage()
     }
 
     private func isOn(_ id: ToolLink.ID) -> Binding<Bool> {

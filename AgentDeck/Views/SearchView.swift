@@ -48,6 +48,7 @@ struct SearchView: View {
                 }
             }
             .navigationTitle("Search")
+            .navigationBarTitleDisplayMode(.inline)
             .projectDestinations()
             .searchable(text: $query, prompt: Text("Bots, tasks and projects"))
         }
