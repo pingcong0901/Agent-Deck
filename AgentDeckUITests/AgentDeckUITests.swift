@@ -137,8 +137,9 @@ final class AgentDeckUITests: XCTestCase {
         editor.typeText("Zebra rule ")
         // The last letters can still be on their way when typeText returns.
         let typed = expectation(for: NSPredicate(format: "value CONTAINS 'Zebra rule'"), evaluatedWith: editor)
-        wait(for: [typed], timeout: 10)
+        let result = XCTWaiter().wait(for: [typed], timeout: 10)
         capture("flow-edited")
+        XCTAssertEqual(result, .completed, "Typed text is wrong: \((editor.value as? String ?? "").debugDescription)")
         goBack(in: app)
         XCTAssertTrue(find("file-SOUL.md", in: app).waitForExistence(timeout: 5))
         XCUIDevice.shared.press(.home)

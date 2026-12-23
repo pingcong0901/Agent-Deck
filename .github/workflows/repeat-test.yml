@@ -1,0 +1,70 @@
+name: Repeat a test
+
+# Runs one UI test many times, to tell a flaky test from a real bug.
+on:
+  workflow_dispatch:
+    inputs:
+      test:
+        description: Name of the test
+        required: true
+      times:
+        default: "10"
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build
+        run: |
+          sudo xcode-select -s "$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)"
+          xcodebuild -version
+          if ! xcodebuild build-for-testing -project AgentDeck.xcodeproj -scheme AgentDeck \
+            -destination "generic/platform=iOS Simulator" -derivedDataPath build \
+            ONLY_ACTIVE_ARCH=NO ARCHS="$(uname -m)" > build.log 2>&1; then
+            grep -E "error:|\*\* " build.log | sort -u || true
+            grep -A 45 -E "Stack dump|Please submit a bug report" build.log | cut -c1-400 | head -90 || true
+            exit 1
+          fi
+          grep -E "warning:" build.log | sort -u || true
+      - name: Boot a simulator
+        run: |
+          udid=$(xcrun simctl list devices available -j | jq -r --arg kind "iPhone" '[.devices | to_entries[] | select(.key | contains("iOS-26")) | .value[] | select(.name | startswith($kind) and contains("Pro") and (contains("Max") | not))] | last | .udid')
+          echo "UDID=$udid" >> "$GITHUB_ENV"
+          xcrun simctl boot "$udid"
+          xcrun simctl bootstatus "$udid" -b
+          xcrun simctl ui "$udid" appearance light
+          xcrun simctl status_bar "$udid" override --time 9:41 --batteryState charged --batteryLevel 100
+      - name: Test
+        env:
+          TEST: ${{ inputs.test }}
+          TIMES: ${{ inputs.times }}
+        run: |
+          set -o pipefail
+          xcodebuild test-without-building -project AgentDeck.xcodeproj -scheme AgentDeck \
+            -destination "id=$UDID" -parallel-testing-enabled NO \
+            -only-testing "AgentDeckUITests/AgentDeckUITests/$TEST" -test-iterations "$TIMES" \
+            -derivedDataPath build -resultBundlePath result.xcresult \
+            | grep -E "error:|Test Case|TYPED|\*\* |Executed"
+      - name: Export screenshots
+        if: always()
+        run: |
+          xcrun xcresulttool export attachments --path result.xcresult --output-path raw || exit 0
+          mkdir -p screenshots
+          jq -r '.[].attachments[] | [.exportedFileName, .suggestedHumanReadableName] | @tsv' raw/manifest.json |
+            while IFS=$'\t' read -r file name; do cp "raw/$file" "screenshots/$(echo "$name" | sed -E 's/_[0-9]+_[0-9A-F-]{36}//')"; done
+          # Small copies in the log, for reviewers who cannot download artifacts.
+          cd screenshots
+          for file in *.png; do
+            sips -Z 900 -s format jpeg -s formatOptions 45 "$file" --out "$RUNNER_TEMP/small.jpg" > /dev/null
+            echo "SHOT ${file%.png} $(base64 -i "$RUNNER_TEMP/small.jpg" | tr -d '\n')"
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screenshots-repeat
+          path: screenshots
