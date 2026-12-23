@@ -64,7 +64,9 @@ final class AgentDeckUITests: XCTestCase {
     @MainActor
     private func openBot(_ name: String, in app: XCUIApplication) {
         tap(find("bot-\(name)", in: app))
-        XCTAssertTrue(find("botMenu", in: app).waitForExistence(timeout: 10))
+        let isOpen = find("botMenu", in: app).waitForExistence(timeout: 10)
+        if !isOpen { capture("missing-chat-\(name)") }
+        XCTAssertTrue(isOpen, "\(name) did not open")
     }
 
     // MARK: Screens
@@ -252,6 +254,26 @@ final class AgentDeckUITests: XCTestCase {
         tap(save)
         XCTAssertTrue(find("messageField", in: app).waitForExistence(timeout: 5))
         capture("flow-empty-chat")
+    }
+
+    /// Every tap on a row has to open its page.
+    @MainActor
+    func testRowsAlwaysOpen() {
+        let app = launch()
+        for name in ["Nova", "Atlas", "Nova", "Iris"] {
+            openBot(name, in: app)
+            if UIDevice.current.userInterfaceIdiom == .phone {
+                goBack(in: app)
+                XCTAssertTrue(find("newBot", in: app).waitForExistence(timeout: 5))
+            }
+        }
+        openTab(3, in: app)
+        tap(app.segmentedControls.buttons["Tools"])
+        for name in ["Gmail", "Slack"] {
+            tap(find("tool-\(name)", in: app))
+            tap(find("toggleTool", in: app))
+            XCTAssertTrue(find("toggleTool", in: app).waitForNonExistence(timeout: 5))
+        }
     }
 
     @MainActor

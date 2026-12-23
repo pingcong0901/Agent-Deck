@@ -63,7 +63,10 @@ jobs:
           xcrun xcresulttool export attachments --path result.xcresult --output-path raw || exit 0
           mkdir -p screenshots
           jq -r '.[].attachments[] | [.exportedFileName, .suggestedHumanReadableName] | @tsv' raw/manifest.json |
-            while IFS=$'\t' read -r file name; do cp "raw/$file" "screenshots/$(echo "$name" | sed -E 's/_[0-9]+_[0-9A-F-]{36}//')"; done
+            while IFS=$'\t' read -r file name; do
+              case "$name" in *.png) ;; *) continue ;; esac
+              cp "raw/$file" "screenshots/$(echo "$name" | sed -E 's/_[0-9]+_[0-9A-F-]{36}//')"
+            done
           # Small copies in the log, for reviewers who cannot download artifacts.
           cd screenshots
           for file in *.png; do
